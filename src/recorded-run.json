@@ -1,0 +1,51 @@
+{
+  "network": "mutinynet",
+  "date": "2026-12-08T20:16:13.356Z",
+  "sdk": "0.5.21",
+  "compiler": "0.2.0",
+  "addresses": {
+    "passkeyVault": "tark1qqcpq7yq3e8hhsx6ml3fud93m7827qggaurtzu3zwsr4a0qs0gf846pe2qka4vk0ejx7t8anc7nnf85fc7nh2hxee9y4f8pa54qcyyzkzc2ycs",
+    "crossCurveVault": "tark1qqcpq7yq3e8hhsx6ml3fud93m7827qggaurtzu3zwsr4a0qs0gf84jkuhmn24pjr0m6swt09p5rpwc7yf96dl2fzupsdzg9c7fkycetgjx2ml6"
+  },
+  "steps": [
+    {
+      "fn": "unlock",
+      "curves": [
+        "ecdsa-p256"
+      ],
+      "to": "CrossCurveVault",
+      "txid": "57ba289ea2e24b5fc52c16b336b2aa61bf2aa3da2484915ac0f40a41fede7758"
+    },
+    {
+      "fn": "bitcoinAndEthereum",
+      "curves": [
+        "schnorr-secp256k1",
+        "ecdsa-secp256k1"
+      ],
+      "to": "CrossCurveVault",
+      "txid": "bf77b06077521005f52fd3c83e21d50521884f1828e1668443c43fd129b39b77"
+    },
+    {
+      "fn": "bitcoinAndDevice",
+      "curves": [
+        "schnorr-secp256k1",
+        "ecdsa-p256"
+      ],
+      "to": "CrossCurveVault",
+      "txid": "763a4b15dff086d83787d1798b713c845d2b428b3c8c91aa59d656230d875be6"
+    },
+    {
+      "fn": "ethereumAndDevice",
+      "curves": [
+        "ecdsa-secp256k1",
+        "ecdsa-p256"
+      ],
+      "to": "a wallet",
+      "txid": "d0fd4e7004fe10462534ed60f07ef0fbd56023e4741c5be38942fa62cc536491"
+    }
+  ],
+  "rejected": {
+    "fn": "bitcoinAndDevice",
+    "reason": "INVALID_ARK_PSBT (1): input 0: failed to execute arkade script: script=1 opcode=OP_CHECKSIGFROMSTACK position=61: signature verification failed"
+  }
+}
