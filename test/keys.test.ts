@@ -2,16 +2,8 @@ import { describe, expect, it } from "vitest";
 import { schnorr, secp256k1 } from "@noble/curves/secp256k1.js";
 import { p256 } from "@noble/curves/nist.js";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { concatBytes, utf8ToBytes } from "@noble/hashes/utils.js";
-import {
-    bitcoinSigner,
-    derToCompact,
-    deviceSigner,
-    ethereumSigner,
-    lowS,
-    spendPreimage,
-    webauthnMessage,
-} from "../src/keys.ts";
+import { concatBytes } from "@noble/hashes/utils.js";
+import { bitcoinSigner, deviceSigner, ethereumSigner, lowS, spendPreimage } from "../src/keys.ts";
 
 const P2TR = concatBytes(Uint8Array.of(0x51, 0x20), new Uint8Array(32).fill(7));
 const newP256 = () => crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
@@ -65,27 +57,5 @@ describe("signers", () => {
         const n = p256.Point.CURVE().n;
         const highS = new p256.Signature(1n, n - 1n).toBytes("compact");
         expect(lowS(highS)).toEqual(new p256.Signature(1n, 1n).toBytes("compact"));
-    });
-});
-
-describe("WebAuthn", () => {
-    it("derToCompact handles 70–72 byte DER", () => {
-        const seen = new Set<number>();
-        for (let i = 0; i < 400; i++) {
-            const der = p256.sign(sha256(Uint8Array.of(i)), p256.utils.randomSecretKey(), { prehash: false, lowS: false, format: "der" });
-            seen.add(der.length);
-            expect(derToCompact(der)).toEqual(p256.Signature.fromBytes(der, "der").toBytes("compact"));
-        }
-        expect([70, 71, 72].every((length) => seen.has(length))).toBe(true);
-    });
-
-    it("webauthnMessage matches a WebCrypto ES256 signature over authData ‖ sha256(clientData)", async () => {
-        const pair = await newP256();
-        const device = await deviceSigner(pair);
-        const authenticatorData = concatBytes(sha256(utf8ToBytes("kukks.github.io")), Uint8Array.of(0x05, 0, 0, 0, 1));
-        const clientDataJSON = utf8ToBytes(JSON.stringify({ type: "webauthn.get", challenge: "AA", origin: "https://kukks.github.io" }));
-        const sig = await device.signPreimage(concatBytes(authenticatorData, sha256(clientDataJSON)));
-        const message = webauthnMessage(authenticatorData, clientDataJSON);
-        expect(p256.verify(sig, message, device.arkadeKey.slice(1), { prehash: false, lowS: true })).toBe(true);
     });
 });

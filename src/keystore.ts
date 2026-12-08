@@ -3,10 +3,6 @@ import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { bitcoinSigner, deviceSigner, ethereumSigner, type Signer } from "./keys.ts";
 
 export type KeyName = "bitcoin" | "ethereum" | "device";
-export interface SavedPasskey {
-    credentialId: string;
-    arkadeKey: Uint8Array;
-}
 
 function secret(name: string): Uint8Array {
     const slot = `multicurve:${name}`;
@@ -41,16 +37,4 @@ export async function loadSigners(): Promise<Record<KeyName, Signer>> {
         ethereum: ethereumSigner(secret("ethereum")),
         device: await deviceSigner(await deviceKeyPair()),
     };
-}
-
-export function loadPasskey(): SavedPasskey | undefined {
-    const saved = localStorage.getItem("multicurve:passkey");
-    if (!saved) return undefined;
-    const { credentialId, arkadeKey } = JSON.parse(saved);
-    return { credentialId, arkadeKey: hexToBytes(arkadeKey) };
-}
-
-export function savePasskey(passkey: SavedPasskey): void {
-    const { credentialId, arkadeKey } = passkey;
-    localStorage.setItem("multicurve:passkey", JSON.stringify({ credentialId, arkadeKey: bytesToHex(arkadeKey) }));
 }

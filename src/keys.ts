@@ -24,8 +24,6 @@ export function lowS(sig: Uint8Array): Uint8Array {
 export const compressP256 = (raw65: Uint8Array) => p256.Point.fromBytes(raw65).toBytes(true);
 export const p256ArkadeKey = (raw65: Uint8Array) => concatBytes(Uint8Array.of(TAG_ECDSA_P256), compressP256(raw65));
 
-export const derToCompact = (der: Uint8Array) => p256.Signature.fromBytes(der, "der").toBytes("compact");
-
 export function bitcoinSigner(secret: Uint8Array): Signer {
     return {
         arkadeKey: schnorr.getPublicKey(secret),
@@ -62,6 +60,3 @@ export function spendPreimage(txidDisplay: string, vout: number, destination: Ui
     new DataView(voutLe.buffer).setUint32(0, vout, true);
     return concatBytes(hexToBytes(txidDisplay).reverse(), voutLe, destination.slice(2), Uint8Array.of(1));
 }
-
-export const webauthnMessage = (authenticatorData: Uint8Array, clientDataJSON: Uint8Array) =>
-    sha256(concatBytes(authenticatorData, sha256(clientDataJSON)));

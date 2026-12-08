@@ -1,13 +1,12 @@
-// Live mutinynet run: passkey unlock, every 2-of-3 pair, one refused spend. Writes src/recorded-run.json.
+// Live mutinynet run: every 2-of-3 pair, one refused spend. Writes src/recorded-run.json.
 // Usage: SPIKE_ENV=<path to a .env holding SPIKE_SECRET=<hex>> npm run e2e
 import "fake-indexeddb/auto";
 import { EventSource } from "eventsource";
 import { readFileSync, writeFileSync } from "node:fs";
 import { ArkAddress, SingleKey, Wallet } from "@arkade-os/sdk";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { concatBytes, utf8ToBytes } from "@noble/hashes/utils.js";
-import { connect, buildVaults, OPERATOR_URL, PAIRS, pairWitness, spendWhole, unlockWitness, type PairFn, type Vault } from "../src/arkade.ts";
+import { concatBytes } from "@noble/hashes/utils.js";
+import { connect, buildVaults, OPERATOR_URL, PAIRS, pairWitness, spendWhole, type PairFn, type Vault } from "../src/arkade.ts";
 import { compileVaults } from "../src/contracts.ts";
 import { bitcoinSigner, deviceSigner, ethereumSigner, type Signer } from "../src/keys.ts";
 import { CONTRACT_FILES } from "./files.ts";
@@ -26,19 +25,6 @@ const signers: Record<"bitcoin" | "ethereum" | "device", Signer> = {
     ethereum: ethereumSigner(secp256k1.utils.randomSecretKey()),
     device: await deviceSigner(await p256()),
 };
-const passkey = await deviceSigner(await p256());
-
-// Same bytes a platform authenticator returns for an ES256 assertion, signature already r‖s low-S.
-async function assertion(): Promise<Uint8Array[]> {
-    const challenge = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
-        .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    const clientDataJSON = utf8ToBytes(
-        JSON.stringify({ type: "webauthn.get", challenge, origin: "https://kukks.github.io", crossOrigin: false }),
-    );
-    const authenticatorData = concatBytes(sha256(utf8ToBytes("kukks.github.io")), Uint8Array.of(0x05, 0, 0, 0, 1));
-    const signature = await passkey.signPreimage(concatBytes(authenticatorData, sha256(clientDataJSON)));
-    return [authenticatorData, clientDataJSON, signature];
-}
 
 async function waitForCoin(vault: Vault, txid: string) {
     for (let i = 0; i < 60; i++) {
@@ -55,18 +41,12 @@ const vaults = await buildVaults(ark, compiled, {
     bitcoinKey: signers.bitcoin.arkadeKey,
     ethereumKey: signers.ethereum.arkadeKey,
     deviceKey: signers.device.arkadeKey,
-    passkey: passkey.arkadeKey,
 });
-const passkeyVault = vaults.passkey!;
 const steps: { fn: string; curves: string[]; to: string; txid: string }[] = [];
 let rejected: { fn: string; reason: string } | undefined;
 
-const fundTxid = await wallet.send({ address: passkeyVault.address, amount: 3000 });
-console.log("funded PasskeyVault", fundTxid);
-let last = await spendWhole(passkeyVault, "unlock", await waitForCoin(passkeyVault, fundTxid), vaults.cross.pkScript,
-    unlockWitness(assertion));
-steps.push({ fn: "unlock", curves: [passkey.curve], to: "CrossCurveVault", txid: last });
-console.log("unlock", last);
+let last = await wallet.send({ address: vaults.cross.address, amount: 3000 });
+console.log("funded CrossCurveVault", last);
 
 const destinations: Record<PairFn, Uint8Array> = {
     bitcoinAndEthereum: vaults.cross.pkScript,
@@ -104,7 +84,7 @@ writeFileSync(
             date: new Date().toISOString(),
             sdk: pkg.dependencies["@arkade-os/sdk"],
             compiler: pkg.dependencies["@arkade-os/compiler"],
-            addresses: { passkeyVault: passkeyVault.address, crossCurveVault: vaults.cross.address },
+            addresses: { crossCurveVault: vaults.cross.address },
             steps,
             rejected,
         },

@@ -21,12 +21,6 @@ export const pairWitness =
     async (preimage) =>
         preimage ? Promise.all(pair.map((s) => s.signPreimage(preimage))) : pair.map(() => new Uint8Array(64));
 
-// The passkey signs a random challenge, so the assertion does not depend on the built transaction.
-export const unlockWitness =
-    (assert: () => Promise<Uint8Array[]>): Witness =>
-    async (preimage) =>
-        preimage ? assert() : [new Uint8Array(37), new Uint8Array(100), new Uint8Array(64)];
-
 export function connect(contractManager?: IContractManager): Promise<Arkade> {
     const service = { operatorUrl: OPERATOR_URL };
     return contractManager
@@ -36,16 +30,12 @@ export function connect(contractManager?: IContractManager): Promise<Arkade> {
 
 export async function buildVaults(
     ark: Arkade,
-    compiled: { cross: CompileResult; passkey: CompileResult },
-    keys: { bitcoinKey: Uint8Array; ethereumKey: Uint8Array; deviceKey: Uint8Array; passkey?: Uint8Array },
-): Promise<{ cross: Vault; passkey?: Vault }> {
-    const { passkey: passkeyKey, ...keyArgs } = keys;
-    const cross = ark.contract(compiled.cross.program, keyArgs);
+    compiled: { cross: CompileResult },
+    keys: { bitcoinKey: Uint8Array; ethereumKey: Uint8Array; deviceKey: Uint8Array },
+): Promise<{ cross: Vault }> {
+    const cross = ark.contract(compiled.cross.program, keys);
     await cross.register({ label: "CrossCurveVault" });
-    if (!passkeyKey) return { cross };
-    const passkey = ark.contract(compiled.passkey.program, { passkey: passkeyKey, ...keyArgs });
-    await passkey.register({ label: "PasskeyVault" });
-    return { cross, passkey };
+    return { cross };
 }
 
 export function arkadeDestination(text: string): Uint8Array {

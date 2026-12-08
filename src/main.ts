@@ -12,16 +12,14 @@ import {
     PAIRS,
     pairWitness,
     spendWhole,
-    unlockWitness,
     type PairFn,
     type Vault,
 } from "./arkade.ts";
 import { CONTRACT_FILES } from "./contract-files.ts";
 import { compileVaults, VAULT_ENTRIES, type CompileResult } from "./contracts.ts";
 import type { Curve } from "./keys.ts";
-import { loadPasskey, loadSigners, savePasskey } from "./keystore.ts";
+import { loadSigners } from "./keystore.ts";
 import { asmLines, type AsmOp, type AsmValues } from "./opcodes.ts";
-import { assertPasskey, canCreatePasskey, createPasskey } from "./passkey.ts";
 
 interface RecordedRun {
     date: string;
@@ -34,15 +32,12 @@ const [recorded] = Object.values(
     import.meta.glob<RecordedRun>("./recorded-run.json", { eager: true, import: "default" }),
 );
 
-const FUNCTIONS = { ethereumAndDevice: "cross", bitcoinAndDevice: "cross", bitcoinAndEthereum: "cross", unlock: "passkey" } as const;
-type Fn = keyof typeof FUNCTIONS;
+const FUNCTIONS: PairFn[] = ["ethereumAndDevice", "bitcoinAndDevice", "bitcoinAndEthereum"];
 const SCHEMES: Record<Curve, string> = {
     "schnorr-secp256k1": "Schnorr on secp256k1",
     "ecdsa-secp256k1": "ECDSA on secp256k1",
     "ecdsa-p256": "ECDSA on P-256",
 };
-const CHILD_PROGRAM = "contract_CrossCurveVault_bitcoinKey_ethereumKey_deviceKey";
-const passkeySupported = canCreatePasskey();
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -82,31 +77,28 @@ const signers = await loadSigners().catch((e: unknown) => {
     storageError = reason(e);
     return undefined;
 });
-let passkey = signers ? loadPasskey() : undefined;
-let compiled: { cross: CompileResult; passkey: CompileResult } | undefined;
+let compiled: { cross: CompileResult } | undefined;
 let ark: Arkade | undefined;
-let vaults: { cross: Vault; passkey?: Vault } | undefined;
-let coins: { cross: VirtualCoin[]; passkey: VirtualCoin[] } = { cross: [], passkey: [] };
+let vaults: { cross: Vault } | undefined;
+let coins: { cross: VirtualCoin[] } = { cross: [] };
 let expired: VirtualCoin[] = [];
 let subscriptions: { off(): void }[] = [];
-let selected: Fn = "ethereumAndDevice";
+let selected: PairFn = "ethereumAndDevice";
 
 function values(): AsmValues {
-    const known: AsmValues = !signers ? {} : {
+    if (!signers) return {};
+    return {
         bitcoinKey: { hex: bytesToHex(signers.bitcoin.arkadeKey), curve: signers.bitcoin.curve },
         ethereumKey: { hex: bytesToHex(signers.ethereum.arkadeKey), curve: signers.ethereum.curve },
         deviceKey: { hex: bytesToHex(signers.device.arkadeKey), curve: signers.device.curve },
     };
-    if (passkey) known.passkey = { hex: bytesToHex(passkey.arkadeKey), curve: "ecdsa-p256" };
-    if (vaults) known[CHILD_PROGRAM] = { hex: bytesToHex(vaults.cross.pkScript.slice(2)) };
-    return known;
 }
 
 function renderExplorer() {
     if (!compiled) return;
-    const file = VAULT_ENTRIES[FUNCTIONS[selected]];
+    const file = VAULT_ENTRIES.cross;
     const source = CONTRACT_FILES[file];
-    const script = compiled[FUNCTIONS[selected]].program.functions[selected].arkadeScript!;
+    const script = compiled.cross.program.functions[selected].arkadeScript!;
     const lines = source.split("\n");
     const head = lines.find((line) => line.includes(`function ${selected}(`)) ?? "";
     const owner = (n: number) =>
@@ -140,7 +132,6 @@ function renderKeys() {
         byId("keys").replaceChildren(
             el("li", { className: "error" }, `This browser won't let the page keep keys: ${storageError}`),
         );
-        byId("passkey").hidden = true;
         return;
     }
     const rows: [string, Curve, Uint8Array, string][] = [
@@ -148,7 +139,6 @@ function renderKeys() {
         ["ethereumKey", signers.ethereum.curve, signers.ethereum.arkadeKey, "secret in localStorage"],
         ["deviceKey", signers.device.curve, signers.device.arkadeKey, "P-256 WebCrypto key in IndexedDB"],
     ];
-    if (passkey) rows.push(["passkey", "ecdsa-p256", passkey.arkadeKey, "your passkey's public key"]);
     byId("keys").replaceChildren(
         ...rows.map(([name, curve, key, where]) =>
             el(
@@ -160,9 +150,6 @@ function renderKeys() {
             ),
         ),
     );
-    byId("passkey").hidden = !passkeySupported;
-    byId("passkey-missing").hidden = passkeySupported;
-    byId("passkey-create").hidden = !!passkey;
 }
 
 function renderRun() {
@@ -175,8 +162,7 @@ function renderRun() {
     byId("run-steps").replaceChildren(
         ...recorded.steps.map((step) => {
             const schemes = step.curves.flatMap((curve, i) => [i ? " and " : "", el("span", { className: `scheme ${curve}` }, SCHEMES[curve])]);
-            const how = step.fn === "unlock" ? " (a software key standing in for a phone's passkey)" : "";
-            return el("li", {}, el("p", {}, el("code", {}, `${step.fn}()`), ` into ${step.to}, signed with `, ...schemes, `${how}. `, txLink(step.txid)));
+            return el("li", {}, el("p", {}, el("code", {}, `${step.fn}()`), ` into ${step.to}, signed with `, ...schemes, ". ", txLink(step.txid)));
         }),
     );
     const refused = recorded.rejected;
@@ -193,26 +179,23 @@ function renderRun() {
 
 function renderFund() {
     if (!vaults) return;
-    const list: [string, Vault, VirtualCoin[]][] = [["CrossCurveVault", vaults.cross, coins.cross]];
-    if (vaults.passkey) list.push(["PasskeyVault", vaults.passkey, coins.passkey]);
+    const { address } = vaults.cross;
     const recheckButton = el("button", { type: "button", className: "btn quiet" }, "Check the balance again");
     recheckButton.addEventListener("click", () => void recheck());
+    const copy = el("button", { type: "button", className: "btn" }, "Copy address");
+    copy.addEventListener("click", async () => {
+        await navigator.clipboard.writeText(address);
+        copy.textContent = "Copied";
+        setTimeout(() => (copy.textContent = "Copy address"), 1500);
+    });
     byId("fund").replaceChildren(
-        ...list.map(([name, vault, held]) => {
-            const copy = el("button", { type: "button", className: "btn" }, "Copy address");
-            copy.addEventListener("click", async () => {
-                await navigator.clipboard.writeText(vault.address);
-                copy.textContent = "Copied";
-                setTimeout(() => (copy.textContent = "Copy address"), 1500);
-            });
-            return el(
-                "div",
-                { className: "vault" },
-                el("h4", {}, name),
-                el("code", { className: "address" }, vault.address),
-                el("div", { className: "vault-row" }, el("span", { className: "balance" }, `${sats(held)} sats`), copy),
-            );
-        }),
+        el(
+            "div",
+            { className: "vault" },
+            el("h4", {}, "CrossCurveVault"),
+            el("code", { className: "address" }, address),
+            el("div", { className: "vault-row" }, el("span", { className: "balance" }, `${sats(coins.cross)} sats`), copy),
+        ),
         ...(expired.length
             ? [el("p", { className: "note" }, `${sats(expired)} sats expired. This page can't move or renew expired coins.`)]
             : []),
@@ -222,27 +205,23 @@ function renderFund() {
 
 function renderMove() {
     const [coin] = coins.cross;
-    const locked = coins.passkey.length > 0;
-    byId("move-empty").hidden = !!coin || locked;
+    byId("move-empty").hidden = !!coin;
     byId("pair-form").hidden = !coin;
-    byId("unlock-form").hidden = !locked || !passkey || !passkeySupported;
-    byId("to-passkey").hidden = !vaults?.passkey;
     if (coin) byId("pair-send").textContent = `Move ${coin.value.toLocaleString("en")} sats`;
 }
 
 async function refresh() {
     if (!vaults) return;
-    const held = { cross: await vaults.cross.getUtxos(), passkey: (await vaults.passkey?.getUtxos()) ?? [] };
-    coins = { cross: movable(held.cross), passkey: movable(held.passkey) };
-    expired = [...held.cross, ...held.passkey].filter((c) => !coins.cross.includes(c) && !coins.passkey.includes(c));
+    const held = await vaults.cross.getUtxos();
+    coins = { cross: movable(held) };
+    expired = held.filter((c) => !coins.cross.includes(c));
     renderFund();
     renderMove();
 }
 
 async function recheck() {
     if (!ark || !vaults) return;
-    const scripts = [vaults.cross, vaults.passkey].flatMap((v) => (v ? [bytesToHex(v.pkScript)] : []));
-    await ark.contractManager?.refreshVtxos({ scripts, after: 0 });
+    await ark.contractManager?.refreshVtxos({ scripts: [bytesToHex(vaults.cross.pkScript)], after: 0 });
     await refresh();
 }
 
@@ -252,12 +231,11 @@ async function openVaults() {
         bitcoinKey: signers.bitcoin.arkadeKey,
         ethereumKey: signers.ethereum.arkadeKey,
         deviceKey: signers.device.arkadeKey,
-        passkey: passkey?.arkadeKey,
     });
     for (const subscription of subscriptions) subscription.off();
-    const watched = [vaults.cross, vaults.passkey].filter((v): v is Vault => !!v);
+    const { cross } = vaults;
     const events = ["vtxo_received", "vtxo_spent", "connection_reset"] as const;
-    subscriptions = await Promise.all(watched.flatMap((v) => events.map((type) => v.on(type, refresh))));
+    subscriptions = await Promise.all(events.map((type) => cross.on(type, refresh)));
     await recheck();
     renderExplorer();
 }
@@ -265,7 +243,6 @@ async function openVaults() {
 function destinationOf(form: FormData): Uint8Array {
     const to = form.get("to");
     if (to === "self") return vaults!.cross.pkScript;
-    if (to === "passkey" && vaults?.passkey) return vaults.passkey.pkScript;
     return arkadeDestination(String(form.get("address") ?? ""));
 }
 
@@ -284,7 +261,7 @@ async function act(button: HTMLButtonElement, run: () => Promise<[string, string
 }
 
 byId("tabs").append(
-    ...(Object.keys(FUNCTIONS) as Fn[]).map((fn) => {
+    ...FUNCTIONS.map((fn) => {
         const tab = el("button", { type: "button", id: `tab-${fn}` }, `${fn}()`);
         tab.addEventListener("click", () => {
             selected = fn;
@@ -308,35 +285,6 @@ byId<HTMLFormElement>("pair-form").addEventListener("submit", (event) => {
     });
 });
 
-byId<HTMLFormElement>("unlock-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    void act(byId("unlock-send"), async () => {
-        const [coin] = coins.passkey;
-        if (!vaults?.passkey || !passkey || !coin) throw new Error("PasskeyVault has no coin to unlock.");
-        say(byId("move-status"), "Waiting for your passkey…");
-        // Ask before any network call: Safari only shows the prompt inside the click's user activation.
-        const assertion = await assertPasskey(passkey.credentialId);
-        say(byId("move-status"), "Sending…");
-        const txid = await spendWhole(vaults.passkey, "unlock", coin, vaults.cross.pkScript, unlockWitness(async () => assertion));
-        return ["Unlocked into CrossCurveVault.", txid];
-    });
-});
-
-byId("passkey-create").addEventListener("click", async () => {
-    const out = byId("passkey-status");
-    try {
-        say(out, "Waiting for your passkey…");
-        passkey = await createPasskey();
-        savePasskey(passkey);
-        say(out, "Passkey saved. PasskeyVault now appears under Fund the vault.");
-        renderKeys();
-        renderExplorer();
-        await openVaults();
-    } catch (e) {
-        say(out, reason(e), undefined, true);
-    }
-});
-
 renderKeys();
 renderRun();
 try {
@@ -346,7 +294,7 @@ try {
     byId("rows").replaceChildren(el("p", { className: "pending error" }, `The compiler did not load: ${reason(e)}`));
 }
 if (!signers) {
-    byId("fund").replaceChildren(el("p", { className: "error" }, "The vaults need keys, and this browser won't store them."));
+    byId("fund").replaceChildren(el("p", { className: "error" }, "The vault needs keys, and this browser won't store them."));
 } else {
     try {
         ark = await connect();

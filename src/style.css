@@ -128,7 +128,6 @@ h4 {
 
 .meta,
 .caption,
-.caveat,
 .note,
 .where,
 .foot {
@@ -457,11 +456,6 @@ h4 {
     font-size: 14px;
 }
 
-.passkey {
-    padding-top: 4px;
-}
-
-.caveat,
 .note {
     font-size: 14px;
 }
