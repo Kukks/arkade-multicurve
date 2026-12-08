@@ -8,9 +8,11 @@ import {
     buildVaults,
     connect,
     explorerTx,
+    indexedScriptAndWitness,
     movable,
     PAIRS,
     pairWitness,
+    sigCurve,
     spendWhole,
     type PairFn,
     type Vault,
@@ -19,13 +21,13 @@ import { CONTRACT_FILES } from "./contract-files.ts";
 import { compileVaults, VAULT_ENTRIES, type CompileResult } from "./contracts.ts";
 import type { Curve } from "./keys.ts";
 import { loadSigners } from "./keystore.ts";
-import { asmLines, type AsmOp, type AsmValues } from "./opcodes.ts";
+import { asmLines, scriptOps, type AsmOp, type AsmValues } from "./opcodes.ts";
 
 interface RecordedRun {
     date: string;
     sdk: string;
     compiler: string;
-    steps: { fn: string; curves: Curve[]; to: string; txid: string }[];
+    steps: { fn: PairFn; curves: Curve[]; to: string; txid: string }[];
     rejected?: { fn: string; reason: string };
 }
 const [recorded] = Object.values(
@@ -70,6 +72,53 @@ function opNode({ text, key }: AsmOp) {
     if (text.startsWith("$")) return el("span", { className: "op hole" }, text.slice(1));
     if (/^[0-9a-f]{40,}$/.test(text)) return el("span", { className: "op", title: text }, short(text));
     return el("span", { className: text === "CHECKSIGFROMSTACK" ? "op csfs" : "op" }, text);
+}
+
+function scriptDetails(txid: string, fn: PairFn, curves: readonly Curve[]) {
+    const body = el("div");
+    const details = el("details", { className: "decoded" }, el("summary", {}, "Arkade Script and witness"), body);
+    let state: "idle" | "loading" | "shown" = "idle";
+    details.addEventListener("toggle", async () => {
+        if (!details.open || state !== "idle") return;
+        state = "loading";
+        body.replaceChildren(el("p", { className: "note" }, "Asking the operator's indexer…"));
+        try {
+            const [{ script, witness }, { cross }] = await Promise.all([indexedScriptAndWitness(txid), compiling]);
+            const names = (cross.program.functions[fn].arkadeScript?.witness ?? []).map(String);
+            if (names.length !== witness.length) {
+                throw new Error(`${fn}() takes ${names.length} witness items, and this transaction carries ${witness.length}.`);
+            }
+            body.replaceChildren(
+                el("h4", {}, "Witness"),
+                el(
+                    "dl",
+                    { className: "witness" },
+                    ...witness.map((item, i) =>
+                        el(
+                            "div",
+                            {},
+                            el(
+                                "dt",
+                                {},
+                                el("span", { className: `swatch ${sigCurve(fn, names[i], curves) ?? ""}` }),
+                                names[i],
+                                el("span", { className: "where" }, `${item.length} bytes`),
+                            ),
+                            el("dd", {}, bytesToHex(item)),
+                        ),
+                    ),
+                ),
+                el("h4", {}, "Arkade Script ", el("span", { className: "where" }, `${script.length} bytes`)),
+                el("div", { className: "script" }, el("code", { className: "ops" }, ...scriptOps(script).map(opNode))),
+                el("p", { className: "note" }, "Decoded from this transaction's ARK OP_RETURN output, as the operator's indexer returns it."),
+            );
+            state = "shown";
+        } catch (e) {
+            body.replaceChildren(el("p", { className: "error" }, reason(e)));
+            state = "idle";
+        }
+    });
+    return details;
 }
 
 let storageError = "";
@@ -162,7 +211,12 @@ function renderRun() {
     byId("run-steps").replaceChildren(
         ...recorded.steps.map((step) => {
             const schemes = step.curves.flatMap((curve, i) => [i ? " and " : "", el("span", { className: `scheme ${curve}` }, SCHEMES[curve])]);
-            return el("li", {}, el("p", {}, el("code", {}, `${step.fn}()`), ` into ${step.to}, signed with `, ...schemes, ". ", txLink(step.txid)));
+            return el(
+                "li",
+                {},
+                el("p", {}, el("code", {}, `${step.fn}()`), ` into ${step.to}, signed with `, ...schemes, ". ", txLink(step.txid)),
+                scriptDetails(step.txid, step.fn, step.curves),
+            );
         }),
     );
     const refused = recorded.rejected;
@@ -275,20 +329,24 @@ byId<HTMLFormElement>("pair-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget as HTMLFormElement);
     const fn = form.get("pair") as PairFn;
+    byId("move-detail").replaceChildren();
     void act(byId("pair-send"), async () => {
         const [coin] = coins.cross;
         if (!vaults || !coin || !signers) throw new Error("CrossCurveVault has no coin to move.");
         const destination = destinationOf(form);
         say(byId("move-status"), `Signing with ${PAIRS[fn].map((k) => `${k}Key`).join(" and ")}…`);
         const pair = PAIRS[fn].map((name) => signers[name]);
-        return ["Moved.", await spendWhole(vaults.cross, fn, coin, destination, pairWitness(pair))];
+        const txid = await spendWhole(vaults.cross, fn, coin, destination, pairWitness(pair));
+        byId("move-detail").replaceChildren(scriptDetails(txid, fn, pair.map((signer) => signer.curve)));
+        return ["Moved.", txid];
     });
 });
 
+const compiling = compileVaults(CONTRACT_FILES);
 renderKeys();
 renderRun();
 try {
-    compiled = await compileVaults(CONTRACT_FILES);
+    compiled = await compiling;
     renderExplorer();
 } catch (e) {
     byId("rows").replaceChildren(el("p", { className: "pending error" }, `The compiler did not load: ${reason(e)}`));

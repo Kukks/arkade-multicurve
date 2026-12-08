@@ -1,7 +1,21 @@
-import { Arkade, ArkAddress, InMemoryContractRepository, type arkade, type IContractManager, type VirtualCoin } from "@arkade-os/sdk";
+import {
+    Arkade,
+    ArkAddress,
+    Extension,
+    ExtensionNotFoundError,
+    InMemoryContractRepository,
+    RestIndexerProvider,
+    Transaction,
+    type arkade,
+    type EmulatorPacket,
+    type IContractManager,
+    type IndexerProvider,
+    type VirtualCoin,
+} from "@arkade-os/sdk";
 import { bytesToHex } from "@noble/hashes/utils.js";
+import { RawWitness } from "@scure/btc-signer";
 import type { CompileResult } from "./contracts.ts";
-import { spendPreimage, type Signer } from "./keys.ts";
+import { spendPreimage, type Curve, type Signer } from "./keys.ts";
 
 export const OPERATOR_URL = "https://mutinynet.arkade.sh";
 export const explorerTx = (txid: string) => `https://explorer.mutinynet.arkade.sh/tx/${txid}`;
@@ -12,6 +26,10 @@ export const PAIRS = {
     ecdsaAndP256: ["ecdsa", "p256"],
 } as const;
 export type PairFn = keyof typeof PAIRS;
+
+// Each pair function names a signature after the key that checks it: schnorrSig against schnorrKey.
+export const sigCurve = (fn: PairFn, name: string, curves: readonly Curve[]): Curve | undefined =>
+    curves[PAIRS[fn].findIndex((key) => name === `${key}Sig`)];
 
 export type Vault = arkade.ArkadeContract;
 export type Witness = (preimage: Uint8Array | null) => Promise<Uint8Array[]>;
@@ -68,4 +86,44 @@ export async function spendWhole(
     const input = arkTx.getInput(0);
     const preimage = spendPreimage(bytesToHex(input.txid!), input.index!, destination);
     return (await call(await witness(preimage)).send()).txid;
+}
+
+export interface ScriptAndWitness {
+    script: Uint8Array;
+    witness: Uint8Array[];
+}
+
+/** The Arkade Script and witness that input 0 carries in the transaction's ARK OP_RETURN output. */
+export function txScriptAndWitness(psbtBase64: string, txid: string): ScriptAndWitness {
+    const tx = Transaction.fromPSBT(Uint8Array.from(atob(psbtBase64), (c) => c.charCodeAt(0)), { allowUnknown: true });
+    if (tx.id !== txid) throw new Error(`The indexer returned a different transaction, ${tx.id}, for ${txid}.`);
+    let packet: EmulatorPacket | null = null;
+    try {
+        packet = Extension.fromTx(tx).getEmulatorPacket();
+    } catch (e) {
+        if (!(e instanceof ExtensionNotFoundError)) throw e;
+    }
+    const entry = packet?.entries.find((e) => e.vin === 0);
+    if (!entry) throw new Error("This transaction carries no Arkade Script.");
+    return { script: entry.script, witness: entry.witness?.length ? RawWitness.decode(entry.witness) : [] };
+}
+
+// A fresh spend can reach the page before the indexer serves it, which answers with no transactions.
+export async function indexedScriptAndWitness(
+    txid: string,
+    indexer: Pick<IndexerProvider, "getVirtualTxs"> = new RestIndexerProvider(OPERATOR_URL),
+    timeoutMs = 15_000,
+    intervalMs = 1_500,
+): Promise<ScriptAndWitness> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+        const [psbt] = (await indexer.getVirtualTxs([txid])).txs;
+        if (psbt) return txScriptAndWitness(psbt, txid);
+        if (Date.now() + intervalMs > deadline) {
+            throw new Error(
+                `The operator's indexer has not returned this transaction after ${timeoutMs / 1000} seconds. Close and reopen to try again.`,
+            );
+        }
+        await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    }
 }

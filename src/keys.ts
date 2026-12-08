@@ -14,6 +14,15 @@ export interface Signer {
 const TAG_ECDSA_SECP256K1 = 0x10;
 const TAG_ECDSA_P256 = 0x11;
 
+/** The scheme checkSigFromStack reads from a key's bytes: 32 is Schnorr, a tag byte then 33 is ECDSA. */
+export function curveOfKey(key: Uint8Array): Curve | undefined {
+    if (key.length === 32) return "schnorr-secp256k1";
+    if (key.length !== 34) return undefined;
+    if (key[0] === TAG_ECDSA_SECP256K1) return "ecdsa-secp256k1";
+    if (key[0] === TAG_ECDSA_P256) return "ecdsa-p256";
+    return undefined;
+}
+
 // The VM refuses high-S ECDSA; (r, n - s) signs the same message.
 export function lowS(sig: Uint8Array): Uint8Array {
     const s = p256.Signature.fromBytes(sig, "compact");

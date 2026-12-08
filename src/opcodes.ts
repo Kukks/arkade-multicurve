@@ -1,5 +1,6 @@
+import { arkade } from "@arkade-os/sdk";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import type { Curve } from "./keys.ts";
+import { curveOfKey, type Curve } from "./keys.ts";
 
 type Token = string | number | bigint | Uint8Array;
 export interface SourceMapEntry {
@@ -51,3 +52,9 @@ export function asmLines(
     gap(script.asm.length);
     return lines;
 }
+
+/** A script's opcodes as the indexer returned them, each pushed key marked with its scheme. */
+export const scriptOps = (script: Uint8Array): AsmOp[] =>
+    arkade.ArkadeScript.decode(script).map((token) =>
+        token instanceof Uint8Array ? { text: bytesToHex(token), key: curveOfKey(token) } : { text: String(token) },
+    );

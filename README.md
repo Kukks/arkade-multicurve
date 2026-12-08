@@ -82,6 +82,7 @@ keys' signatures over the outpoint and `outputs[0]`'s script; `recover()` needs 
 - WebCrypto hashes what it signs, so the P-256 signer is handed the preimage.
 - The page compiles the `.ark` file in the browser with the Arkade compiler and puts each source line beside its
   opcodes using the compiler's source map.
+- A spend's Arkade Script and witness are decoded from its ARK OP_RETURN output, as the operator's indexer returns it.
 
 ## Trust notes
 
