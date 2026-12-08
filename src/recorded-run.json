@@ -1,42 +1,42 @@
 {
   "network": "mutinynet",
-  "date": "2026-12-08T21:29:35.882Z",
+  "date": "2026-12-08T22:00:37.775Z",
   "sdk": "0.5.21",
   "compiler": "0.2.0",
   "addresses": {
-    "crossCurveVault": "tark1qqcpq7yq3e8hhsx6ml3fud93m7827qggaurtzu3zwsr4a0qs0gf84xys5xv00p3vrnjma4ez67xuemud8r895jwfxan4utrkxqw3zvuaw6jgv6"
+    "crossCurveVault": "tark1qqcpq7yq3e8hhsx6ml3fud93m7827qggaurtzu3zwsr4a0qs0gf85um7vpm4e5ru9ufqa3wqlznk924k9qyj03qrna5g7nhukwxvrg8vv64frl"
   },
   "steps": [
     {
-      "fn": "bitcoinAndEthereum",
+      "fn": "schnorrAndEcdsa",
       "curves": [
         "schnorr-secp256k1",
         "ecdsa-secp256k1"
       ],
       "to": "CrossCurveVault",
-      "txid": "c1318a08bda0c192d7b3d8552b8964606055c6edd230f776f5126501ba4b2823"
+      "txid": "4db8b9512c2d2a94a3da85c77aa089744f6418337e8a2c957e33e39629947236"
     },
     {
-      "fn": "bitcoinAndDevice",
+      "fn": "schnorrAndP256",
       "curves": [
         "schnorr-secp256k1",
         "ecdsa-p256"
       ],
       "to": "CrossCurveVault",
-      "txid": "ea4556771f26aa0a0f6c8c733233ced87874e974cc1db9449136b6732c424671"
+      "txid": "e601584f960beca917e8a8c6ae3c65cb82efa9e53cf97f8330a0afbc07a37ae3"
     },
     {
-      "fn": "ethereumAndDevice",
+      "fn": "ecdsaAndP256",
       "curves": [
         "ecdsa-secp256k1",
         "ecdsa-p256"
       ],
       "to": "a wallet",
-      "txid": "573b423abbf17223ff5ce71733809df5c64cb47bad7e61f95d808790ec37df01"
+      "txid": "472522d35eb2017acfb55a8371e05a916739099ab08eeb6abda8b2bb81d374bb"
     }
   ],
   "rejected": {
-    "fn": "bitcoinAndDevice",
+    "fn": "schnorrAndP256",
     "reason": "INVALID_ARK_PSBT (1): input 0: failed to execute arkade script: script=1 opcode=OP_CHECKSIGFROMSTACK position=61: signature verification failed"
   }
 }
