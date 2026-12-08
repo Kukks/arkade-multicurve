@@ -22,6 +22,7 @@ export function lowS(sig: Uint8Array): Uint8Array {
 }
 
 export const compressP256 = (raw65: Uint8Array) => p256.Point.fromBytes(raw65).toBytes(true);
+export const p256ArkadeKey = (raw65: Uint8Array) => concatBytes(Uint8Array.of(TAG_ECDSA_P256), compressP256(raw65));
 
 export const derToCompact = (der: Uint8Array) => p256.Signature.fromBytes(der, "der").toBytes("compact");
 
@@ -45,7 +46,7 @@ export function ethereumSigner(secret: Uint8Array): Signer {
 export async function deviceSigner(pair: CryptoKeyPair): Promise<Signer> {
     const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
     return {
-        arkadeKey: concatBytes(Uint8Array.of(TAG_ECDSA_P256), compressP256(raw)),
+        arkadeKey: p256ArkadeKey(raw),
         curve: "ecdsa-p256",
         signPreimage: async (preimage) =>
             lowS(new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, new Uint8Array(preimage)))),

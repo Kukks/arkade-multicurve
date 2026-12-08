@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Three signature schemes, one Arkade coin</title>
+        <meta
+            name="description"
+            content="An Arkade Script vault on mutinynet that any two of a Schnorr key, an ECDSA secp256k1 key and a P-256 key can move. Source, opcodes and a live run."
+        />
+        <link rel="icon" href="data:," />
+    </head>
+    <body>
+        <header class="top wrap">
+            <span class="mark">Arkade multi-curve demo</span>
+            <a href="https://github.com/Kukks/arkade-multicurve">Source on GitHub</a>
+        </header>
+        <main>
+            <div class="hero wrap">
+                <section class="intro">
+                    <h1>Three signature schemes, one Arkade coin</h1>
+                    <p class="lead">
+                        This Arkade Script vault holds a coin that any two of three keys can move, and each key signs with
+                        a different scheme. <code>checkSigFromStack</code> reads a key's first byte to choose how to verify
+                        it.
+                    </p>
+                    <dl class="legend">
+                        <div>
+                            <dt><span class="swatch schnorr-secp256k1"></span>bitcoinKey</dt>
+                            <dd>Schnorr on secp256k1, the Bitcoin scheme. A 32-byte x-only key with no tag byte.</dd>
+                        </div>
+                        <div>
+                            <dt><span class="swatch ecdsa-secp256k1"></span>ethereumKey</dt>
+                            <dd>
+                                ECDSA on secp256k1, the scheme Ethereum accounts use. Tag
+                                <b class="tag ecdsa-secp256k1">10</b>,&nbsp;then a 33-byte compressed key.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt><span class="swatch ecdsa-p256"></span>deviceKey</dt>
+                            <dd>
+                                ECDSA on P-256, the curve in phones, security keys and passkeys. Tag
+                                <b class="tag ecdsa-p256">11</b>,&nbsp;then a 33-byte compressed key.
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <section class="explorer" aria-labelledby="explorer-title">
+                    <h2 id="explorer-title" class="visually-hidden">Contract source and compiled opcodes</h2>
+                    <div class="panel">
+                        <div class="tabs" id="tabs" role="group" aria-label="Spend path"></div>
+                        <p class="sig"><span id="explorer-file"></span><code id="explorer-head"></code></p>
+                        <div class="rows" id="rows"><p class="pending">Compiling the contract in your browser…</p></div>
+                    </div>
+                    <p class="caption">
+                        Each row is one line of the contract and the opcodes the Arkade compiler emits for it, compiled in
+                        this page. The key bytes are the keys this browser made for you below.
+                    </p>
+                </section>
+            </div>
+
+            <section class="run wrap" id="run" aria-labelledby="run-title">
+                <h2 id="run-title">A run on mutinynet</h2>
+                <p id="run-meta" class="meta"></p>
+                <ol class="run-steps" id="run-steps"></ol>
+            </section>
+
+            <section class="try" aria-labelledby="try-title">
+                <div class="wrap">
+                    <h2 id="try-title">Run it yourself</h2>
+                    <p class="meta">Mutinynet test coins only. Your keys stay in this browser.</p>
+                    <ol class="steps">
+                        <li class="step">
+                            <h3>Your keys</h3>
+                            <ul class="keys" id="keys"></ul>
+                            <div id="passkey" class="passkey">
+                                <p>
+                                    A passkey adds a second vault, PasskeyVault. Its one spend path moves the coin
+                                    into CrossCurveVault, signed by your passkey.
+                                </p>
+                                <button type="button" class="btn" id="passkey-create">Create a passkey</button>
+                                <p class="status" id="passkey-status" role="status"></p>
+                                <p class="caveat">
+                                    The passkey signs a random challenge, not the transaction: Arkade Script can't
+                                    decode the base64url challenge inside clientDataJSON. So PasskeyVault fixes the
+                                    destination instead. Anyone holding an old signature can replay it, and a replay
+                                    only repeats that same move.
+                                </p>
+                            </div>
+                            <p class="note" id="passkey-missing" hidden>
+                                This browser has no passkey support. The three keys above still move the coin.
+                            </p>
+                        </li>
+                        <li class="step">
+                            <h3>Fund the vault</h3>
+                            <div id="fund"><p class="pending">Connecting to the mutinynet operator…</p></div>
+                            <p>
+                                Get test sats from the
+                                <a href="https://faucet.mutinynet.com" target="_blank" rel="noopener">mutinynet faucet</a>
+                                (Arkade tab), or send from any mutinynet Arkade wallet.
+                            </p>
+                        </li>
+                        <li class="step">
+                            <h3>Move the coin</h3>
+                            <p id="move-empty">The spend paths open when a vault holds a coin.</p>
+                            <form id="pair-form" hidden>
+                                <fieldset>
+                                    <legend>Sign with</legend>
+                                    <label><input type="radio" name="pair" value="bitcoinAndEthereum" checked />bitcoinKey and ethereumKey</label>
+                                    <label><input type="radio" name="pair" value="bitcoinAndDevice" />bitcoinKey and deviceKey</label>
+                                    <label><input type="radio" name="pair" value="ethereumAndDevice" />ethereumKey and deviceKey</label>
+                                </fieldset>
+                                <fieldset>
+                                    <legend>Send to</legend>
+                                    <label><input type="radio" name="to" value="self" checked />Back into CrossCurveVault</label>
+                                    <label id="to-passkey" hidden><input type="radio" name="to" value="passkey" />Into PasskeyVault</label>
+                                    <label><input type="radio" name="to" value="address" />Another Arkade address</label>
+                                    <input name="address" aria-label="Arkade address" placeholder="tark1…" autocomplete="off" spellcheck="false" />
+                                </fieldset>
+                                <button class="btn primary" id="pair-send">Move the coin</button>
+                            </form>
+                            <form id="unlock-form" hidden>
+                                <p>PasskeyVault holds a coin. Your passkey moves it into CrossCurveVault.</p>
+                                <button class="btn primary" id="unlock-send">Unlock with passkey</button>
+                            </form>
+                            <p class="status" id="move-status" role="status"></p>
+                        </li>
+                    </ol>
+                </div>
+            </section>
+        </main>
+        <footer class="foot wrap">
+            <p>
+                bitcoinKey and ethereumKey are secrets in this browser's localStorage. deviceKey is a P-256 WebCrypto
+                key that can't be exported; IndexedDB keeps its handle. Every pair signature covers this coin's outpoint
+                and its destination, so it can't move another coin or pay anyone else.
+            </p>
+        </footer>
+        <script type="module" src="/src/main.ts"></script>
+    </body>
+</html>
