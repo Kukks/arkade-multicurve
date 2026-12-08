@@ -1,4 +1,4 @@
-// Any two of three keys move this coin, and each key sits on a different curve.
+// Any two of three keys move this coin, and each key signs with a different scheme.
 // One spend path per pair of keys; every signature covers this coin and its destination.
 contract CrossCurveVault(pubkey bitcoinKey, bytes ethereumKey, bytes deviceKey) {
   private function spendMessage() bytes32 {

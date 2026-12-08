@@ -8,6 +8,7 @@ import {
     buildVaults,
     connect,
     explorerTx,
+    movable,
     PAIRS,
     pairWitness,
     spendWhole,
@@ -20,7 +21,7 @@ import { compileVaults, VAULT_ENTRIES, type CompileResult } from "./contracts.ts
 import type { Curve } from "./keys.ts";
 import { loadPasskey, loadSigners, savePasskey } from "./keystore.ts";
 import { asmLines, type AsmOp, type AsmValues } from "./opcodes.ts";
-import { assertPasskey, createPasskey } from "./passkey.ts";
+import { assertPasskey, canCreatePasskey, createPasskey } from "./passkey.ts";
 
 interface RecordedRun {
     date: string;
@@ -41,7 +42,7 @@ const SCHEMES: Record<Curve, string> = {
     "ecdsa-p256": "ECDSA on P-256",
 };
 const CHILD_PROGRAM = "contract_CrossCurveVault_bitcoinKey_ethereumKey_deviceKey";
-const passkeySupported = "PublicKeyCredential" in window;
+const passkeySupported = canCreatePasskey();
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -76,17 +77,22 @@ function opNode({ text, key }: AsmOp) {
     return el("span", { className: text === "CHECKSIGFROMSTACK" ? "op csfs" : "op" }, text);
 }
 
-const signers = await loadSigners();
-let passkey = loadPasskey();
+let storageError = "";
+const signers = await loadSigners().catch((e: unknown) => {
+    storageError = reason(e);
+    return undefined;
+});
+let passkey = signers ? loadPasskey() : undefined;
 let compiled: { cross: CompileResult; passkey: CompileResult } | undefined;
 let ark: Arkade | undefined;
 let vaults: { cross: Vault; passkey?: Vault } | undefined;
 let coins: { cross: VirtualCoin[]; passkey: VirtualCoin[] } = { cross: [], passkey: [] };
+let expired: VirtualCoin[] = [];
 let subscriptions: { off(): void }[] = [];
 let selected: Fn = "ethereumAndDevice";
 
 function values(): AsmValues {
-    const known: AsmValues = {
+    const known: AsmValues = !signers ? {} : {
         bitcoinKey: { hex: bytesToHex(signers.bitcoin.arkadeKey), curve: signers.bitcoin.curve },
         ethereumKey: { hex: bytesToHex(signers.ethereum.arkadeKey), curve: signers.ethereum.curve },
         deviceKey: { hex: bytesToHex(signers.device.arkadeKey), curve: signers.device.curve },
@@ -130,6 +136,13 @@ function renderExplorer() {
 }
 
 function renderKeys() {
+    if (!signers) {
+        byId("keys").replaceChildren(
+            el("li", { className: "error" }, `This browser won't let the page keep keys: ${storageError}`),
+        );
+        byId("passkey").hidden = true;
+        return;
+    }
     const rows: [string, Curve, Uint8Array, string][] = [
         ["bitcoinKey", signers.bitcoin.curve, signers.bitcoin.arkadeKey, "secret in localStorage"],
         ["ethereumKey", signers.ethereum.curve, signers.ethereum.arkadeKey, "secret in localStorage"],
@@ -198,6 +211,9 @@ function renderFund() {
                 el("div", { className: "vault-row" }, el("span", { className: "balance" }, `${sats(held)} sats`), copy),
             );
         }),
+        ...(expired.length
+            ? [el("p", { className: "note" }, `${sats(expired)} sats expired. This page can't move or renew expired coins.`)]
+            : []),
         recheckButton,
     );
 }
@@ -214,7 +230,9 @@ function renderMove() {
 
 async function refresh() {
     if (!vaults) return;
-    coins = { cross: await vaults.cross.getUtxos(), passkey: (await vaults.passkey?.getUtxos()) ?? [] };
+    const held = { cross: await vaults.cross.getUtxos(), passkey: (await vaults.passkey?.getUtxos()) ?? [] };
+    coins = { cross: movable(held.cross), passkey: movable(held.passkey) };
+    expired = [...held.cross, ...held.passkey].filter((c) => !coins.cross.includes(c) && !coins.passkey.includes(c));
     renderFund();
     renderMove();
 }
@@ -227,7 +245,7 @@ async function recheck() {
 }
 
 async function openVaults() {
-    if (!ark || !compiled) return;
+    if (!ark || !compiled || !signers) return;
     vaults = await buildVaults(ark, compiled, {
         bitcoinKey: signers.bitcoin.arkadeKey,
         ethereumKey: signers.ethereum.arkadeKey,
@@ -280,7 +298,7 @@ byId<HTMLFormElement>("pair-form").addEventListener("submit", (event) => {
     const fn = form.get("pair") as PairFn;
     void act(byId("pair-send"), async () => {
         const [coin] = coins.cross;
-        if (!vaults || !coin) throw new Error("CrossCurveVault has no coin to move.");
+        if (!vaults || !coin || !signers) throw new Error("CrossCurveVault has no coin to move.");
         const destination = destinationOf(form);
         say(byId("move-status"), `Signing with ${PAIRS[fn].map((k) => `${k}Key`).join(" and ")}…`);
         const pair = PAIRS[fn].map((name) => signers[name]);
@@ -325,11 +343,15 @@ try {
 } catch (e) {
     byId("rows").replaceChildren(el("p", { className: "pending error" }, `The compiler did not load: ${reason(e)}`));
 }
-try {
-    ark = await connect();
-    await openVaults();
-} catch (e) {
-    byId("fund").replaceChildren(
-        el("p", { className: "error" }, `Could not reach the mutinynet operator: ${reason(e)}. Reload to try again.`),
-    );
+if (!signers) {
+    byId("fund").replaceChildren(el("p", { className: "error" }, "The vaults need keys, and this browser won't store them."));
+} else {
+    try {
+        ark = await connect();
+        await openVaults();
+    } catch (e) {
+        byId("fund").replaceChildren(
+            el("p", { className: "error" }, `Could not reach the mutinynet operator: ${reason(e)}. Reload to try again.`),
+        );
+    }
 }

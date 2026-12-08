@@ -59,9 +59,9 @@ export function arkadeDestination(text: string): Uint8Array {
     return address.pkScript;
 }
 
-export async function firstCoin(vault: Vault): Promise<VirtualCoin | undefined> {
-    return (await vault.getUtxos())[0];
-}
+// Same rule the SDK applies in .from(): it refuses swept coins and coins at or past expiry.
+export const movable = (coins: VirtualCoin[], now = Date.now()) =>
+    coins.filter((c) => !c.isSwept && !(c.expiresAt && now >= new Date(c.expiresAt).getTime()));
 
 // The signed message names the ark input, which exists only once the transaction is built.
 export async function spendWhole(

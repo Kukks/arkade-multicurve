@@ -85,16 +85,16 @@
                             <ul class="keys" id="keys"></ul>
                             <div id="passkey" class="passkey">
                                 <p>
-                                    A passkey adds a second vault, PasskeyVault. Its one spend path moves the coin
+                                    A passkey adds a second vault, PasskeyVault. Its unlock() path moves the coin
                                     into CrossCurveVault, signed by your passkey.
                                 </p>
                                 <button type="button" class="btn" id="passkey-create">Create a passkey</button>
                                 <p class="status" id="passkey-status" role="status"></p>
                                 <p class="caveat">
-                                    The passkey signs a random challenge, not the transaction: Arkade Script can't
-                                    decode the base64url challenge inside clientDataJSON. So PasskeyVault fixes the
-                                    destination instead. Anyone holding an old signature can replay it, and a replay
-                                    only repeats that same move.
+                                    The passkey signs a random challenge, not the transaction. Tying that challenge to
+                                    the transaction would mean decoding base64url inside the script, hundreds of
+                                    opcodes, so PasskeyVault fixes the destination instead. Anyone holding an old
+                                    signature can replay it, and a replay only repeats that same move.
                                 </p>
                             </div>
                             <p class="note" id="passkey-missing" hidden>
@@ -142,7 +142,7 @@
         <footer class="foot wrap">
             <p>
                 bitcoinKey and ethereumKey are secrets in this browser's localStorage. deviceKey is a P-256 WebCrypto
-                key that can't be exported; IndexedDB keeps its handle. Every pair signature covers this coin's outpoint
+                key that can't be exported: IndexedDB stores it, and the page can sign with it but not read it. Every pair signature covers this coin's outpoint
                 and its destination, so it can't move another coin or pay anyone else.
             </p>
         </footer>

@@ -6,6 +6,16 @@ const toBase64url = (bytes: Uint8Array) =>
 const fromBase64url = (text: string) =>
     Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
+type WebAuthnScope = {
+    PublicKeyCredential?: unknown;
+    AuthenticatorAttestationResponse?: { prototype?: { getPublicKey?: unknown } };
+};
+
+// createPasskey reads the key through getPublicKey(), which some WebAuthn browsers lack.
+export const canCreatePasskey = (scope: WebAuthnScope = globalThis) =>
+    typeof scope.PublicKeyCredential === "function" &&
+    typeof scope.AuthenticatorAttestationResponse?.prototype?.getPublicKey === "function";
+
 export async function createPasskey(): Promise<SavedPasskey> {
     const credential = (await navigator.credentials.create({
         publicKey: {

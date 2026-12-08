@@ -43,8 +43,8 @@ flowchart LR
   pair --> dest["outputs[0]<br/>the destination both keys signed<br/>value >= the coin"]
 ```
 
-A direct send makes a second coin at the same address, and since every path requires `tx.numInputs == 1`, each coin
-moves on its own. `unlock()` can only pay CrossCurveVault. A pair function pays whatever destination its two
+A direct send makes a second coin at the same address, and since every function except `recover()` requires
+`tx.numInputs == 1`, each coin moves on its own. `unlock()` can only pay CrossCurveVault. A pair function pays whatever destination its two
 signatures name: back into the vault, into PasskeyVault, or any Arkade address.
 
 ### 3. The rejected transaction
