@@ -8,6 +8,15 @@
             name="description"
             content="An Arkade Script vault on mutinynet that any two of a Schnorr key, an ECDSA secp256k1 key and a P-256 key can move. Source, opcodes and a live run."
         />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://kukks.github.io/arkade-multicurve/" />
+        <meta property="og:title" content="Three signature schemes, one Arkade coin" />
+        <meta
+            property="og:description"
+            content="Schnorr, ECDSA secp256k1 and P-256 keys checked by checkSigFromStack in one Arkade Script vault. Source, opcodes and a live mutinynet run."
+        />
+        <meta property="og:image" content="https://kukks.github.io/arkade-multicurve/og.png" />
+        <meta name="twitter:card" content="summary_large_image" />
         <link rel="icon" href="data:," />
     </head>
     <body>
@@ -21,8 +30,8 @@
                     <h1>Three signature schemes, one Arkade coin</h1>
                     <p class="lead">
                         This Arkade Script vault holds a coin that any two of three keys can move, and each key signs with
-                        a different scheme. <code>checkSigFromStack</code> reads a key's first byte to choose how to verify
-                        it.
+                        a different scheme. <code>checkSigFromStack</code> reads a key's length and tag byte to choose how
+                        to verify it.
                     </p>
                     <dl class="legend">
                         <div>

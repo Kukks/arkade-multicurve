@@ -337,7 +337,7 @@ h4 {
 
 .run-steps li {
     display: grid;
-    grid-template-columns: 2.25em 1fr;
+    grid-template-columns: 2.25em minmax(0, 1fr);
     padding: 12px 0;
     border-top: 1px solid var(--line);
     counter-increment: step;
@@ -514,6 +514,10 @@ h4 {
     transform: none;
 }
 
+form + form {
+    margin-top: 28px;
+}
+
 fieldset {
     display: grid;
     gap: 8px;
@@ -551,6 +555,11 @@ input[name="address"] {
     background: #fff;
     color: var(--ink);
     font: 14px var(--mono);
+}
+
+.status,
+.run-steps q {
+    overflow-wrap: anywhere;
 }
 
 .status {

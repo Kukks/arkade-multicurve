@@ -294,8 +294,10 @@ byId<HTMLFormElement>("unlock-form").addEventListener("submit", (event) => {
         const [coin] = coins.passkey;
         if (!vaults?.passkey || !passkey || !coin) throw new Error("PasskeyVault has no coin to unlock.");
         say(byId("move-status"), "Waiting for your passkey…");
-        const id = passkey.credentialId;
-        const txid = await spendWhole(vaults.passkey, "unlock", coin, vaults.cross.pkScript, unlockWitness(() => assertPasskey(id)));
+        // Ask before any network call: Safari only shows the prompt inside the click's user activation.
+        const assertion = await assertPasskey(passkey.credentialId);
+        say(byId("move-status"), "Sending…");
+        const txid = await spendWhole(vaults.passkey, "unlock", coin, vaults.cross.pkScript, unlockWitness(async () => assertion));
         return ["Unlocked into CrossCurveVault.", txid];
     });
 });
