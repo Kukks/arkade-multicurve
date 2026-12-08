@@ -8,7 +8,7 @@ import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { concatBytes } from "@noble/hashes/utils.js";
 import { connect, buildVaults, OPERATOR_URL, PAIRS, pairWitness, spendWhole, type PairFn, type Vault } from "../src/arkade.ts";
 import { compileVaults } from "../src/contracts.ts";
-import { bitcoinSigner, deviceSigner, ethereumSigner, type Signer } from "../src/keys.ts";
+import { ecdsaSigner, p256Signer, schnorrSigner, type Signer } from "../src/keys.ts";
 import { CONTRACT_FILES } from "./files.ts";
 
 globalThis.EventSource ??= EventSource as never;
@@ -20,10 +20,10 @@ const ark = await connect(manager);
 const walletScript = ArkAddress.decode(await wallet.getAddress()).pkScript;
 
 const p256 = () => crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
-const signers: Record<"bitcoin" | "ethereum" | "device", Signer> = {
-    bitcoin: bitcoinSigner(secp256k1.utils.randomSecretKey()),
-    ethereum: ethereumSigner(secp256k1.utils.randomSecretKey()),
-    device: await deviceSigner(await p256()),
+const signers: Record<"schnorr" | "ecdsa" | "p256", Signer> = {
+    schnorr: schnorrSigner(secp256k1.utils.randomSecretKey()),
+    ecdsa: ecdsaSigner(secp256k1.utils.randomSecretKey()),
+    p256: await p256Signer(await p256()),
 };
 
 async function waitForCoin(vault: Vault, txid: string) {
@@ -38,9 +38,9 @@ async function waitForCoin(vault: Vault, txid: string) {
 
 const compiled = await compileVaults(CONTRACT_FILES);
 const vaults = await buildVaults(ark, compiled, {
-    bitcoinKey: signers.bitcoin.arkadeKey,
-    ethereumKey: signers.ethereum.arkadeKey,
-    deviceKey: signers.device.arkadeKey,
+    schnorrKey: signers.schnorr.arkadeKey,
+    ecdsaKey: signers.ecdsa.arkadeKey,
+    p256Key: signers.p256.arkadeKey,
 });
 const steps: { fn: string; curves: string[]; to: string; txid: string }[] = [];
 let rejected: { fn: string; reason: string } | undefined;
@@ -49,14 +49,14 @@ let last = await wallet.send({ address: vaults.cross.address, amount: 3000 });
 console.log("funded CrossCurveVault", last);
 
 const destinations: Record<PairFn, Uint8Array> = {
-    bitcoinAndEthereum: vaults.cross.pkScript,
-    bitcoinAndDevice: vaults.cross.pkScript,
-    ethereumAndDevice: walletScript,
+    schnorrAndEcdsa: vaults.cross.pkScript,
+    schnorrAndP256: vaults.cross.pkScript,
+    ecdsaAndP256: walletScript,
 };
 for (const fn of Object.keys(PAIRS) as PairFn[]) {
     const coin = await waitForCoin(vaults.cross, last);
     const pair = PAIRS[fn].map((name) => signers[name]);
-    if (fn === "bitcoinAndDevice") {
+    if (fn === "schnorrAndP256") {
         const signed = pairWitness(pair);
         const elsewhere = async (pre: Uint8Array | null) =>
             signed(pre && concatBytes(pre.slice(0, 36), walletScript.slice(2), pre.slice(68)));

@@ -24,7 +24,7 @@ export function lowS(sig: Uint8Array): Uint8Array {
 export const compressP256 = (raw65: Uint8Array) => p256.Point.fromBytes(raw65).toBytes(true);
 export const p256ArkadeKey = (raw65: Uint8Array) => concatBytes(Uint8Array.of(TAG_ECDSA_P256), compressP256(raw65));
 
-export function bitcoinSigner(secret: Uint8Array): Signer {
+export function schnorrSigner(secret: Uint8Array): Signer {
     return {
         arkadeKey: schnorr.getPublicKey(secret),
         curve: "schnorr-secp256k1",
@@ -32,7 +32,7 @@ export function bitcoinSigner(secret: Uint8Array): Signer {
     };
 }
 
-export function ethereumSigner(secret: Uint8Array): Signer {
+export function ecdsaSigner(secret: Uint8Array): Signer {
     return {
         arkadeKey: concatBytes(Uint8Array.of(TAG_ECDSA_SECP256K1), secp256k1.getPublicKey(secret, true)),
         curve: "ecdsa-secp256k1",
@@ -41,7 +41,7 @@ export function ethereumSigner(secret: Uint8Array): Signer {
 }
 
 // WebCrypto hashes what it signs, so it is handed the preimage itself.
-export async function deviceSigner(pair: CryptoKeyPair): Promise<Signer> {
+export async function p256Signer(pair: CryptoKeyPair): Promise<Signer> {
     const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
     return {
         arkadeKey: p256ArkadeKey(raw),

@@ -7,9 +7,9 @@ export const OPERATOR_URL = "https://mutinynet.arkade.sh";
 export const explorerTx = (txid: string) => `https://explorer.mutinynet.arkade.sh/tx/${txid}`;
 
 export const PAIRS = {
-    bitcoinAndEthereum: ["bitcoin", "ethereum"],
-    bitcoinAndDevice: ["bitcoin", "device"],
-    ethereumAndDevice: ["ethereum", "device"],
+    schnorrAndEcdsa: ["schnorr", "ecdsa"],
+    schnorrAndP256: ["schnorr", "p256"],
+    ecdsaAndP256: ["ecdsa", "p256"],
 } as const;
 export type PairFn = keyof typeof PAIRS;
 
@@ -31,7 +31,7 @@ export function connect(contractManager?: IContractManager): Promise<Arkade> {
 export async function buildVaults(
     ark: Arkade,
     compiled: { cross: CompileResult },
-    keys: { bitcoinKey: Uint8Array; ethereumKey: Uint8Array; deviceKey: Uint8Array },
+    keys: { schnorrKey: Uint8Array; ecdsaKey: Uint8Array; p256Key: Uint8Array },
 ): Promise<{ cross: Vault }> {
     const cross = ark.contract(compiled.cross.program, keys);
     await cross.register({ label: "CrossCurveVault" });

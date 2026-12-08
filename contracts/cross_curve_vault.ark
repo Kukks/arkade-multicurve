@@ -1,6 +1,6 @@
 // Any two of three keys move this coin, and each key signs with a different scheme.
 // One spend path per pair of keys; every signature covers this coin and its destination.
-contract CrossCurveVault(pubkey bitcoinKey, bytes ethereumKey, bytes deviceKey) {
+contract CrossCurveVault(pubkey schnorrKey, bytes ecdsaKey, bytes p256Key) {
   private function spendMessage() bytes32 {
     require(tx.numInputs == 1, "one coin");
     require(tx.outputs[0].value >= tx.input.current.value, "whole coin");
@@ -9,29 +9,29 @@ contract CrossCurveVault(pubkey bitcoinKey, bytes ethereumKey, bytes deviceKey) 
     return sha256(coin.txid + int2bytes(coin.vout, 4) + destination.program + int2bytes(destination.version, 1));
   }
 
-  @allow(unsigned-spend-path, "the bitcoin and ethereum keys sign this coin and its destination")
-  function bitcoinAndEthereum(signature bitcoinSig, signature ethereumSig) {
+  @allow(unsigned-spend-path, "the Schnorr and ECDSA keys sign this coin and its destination")
+  function schnorrAndEcdsa(signature schnorrSig, signature ecdsaSig) {
     let message = spendMessage();
-    require(checkSigFromStack(bitcoinSig, bitcoinKey, message), "bitcoin key");
-    require(checkSigFromStack(ethereumSig, ethereumKey, message), "ethereum key");
+    require(checkSigFromStack(schnorrSig, schnorrKey, message), "schnorr key");
+    require(checkSigFromStack(ecdsaSig, ecdsaKey, message), "ecdsa key");
   }
 
-  @allow(unsigned-spend-path, "the bitcoin and device keys sign this coin and its destination")
-  function bitcoinAndDevice(signature bitcoinSig, signature deviceSig) {
+  @allow(unsigned-spend-path, "the Schnorr and P-256 keys sign this coin and its destination")
+  function schnorrAndP256(signature schnorrSig, signature p256Sig) {
     let message = spendMessage();
-    require(checkSigFromStack(bitcoinSig, bitcoinKey, message), "bitcoin key");
-    require(checkSigFromStack(deviceSig, deviceKey, message), "device key");
+    require(checkSigFromStack(schnorrSig, schnorrKey, message), "schnorr key");
+    require(checkSigFromStack(p256Sig, p256Key, message), "p256 key");
   }
 
-  @allow(unsigned-spend-path, "the ethereum and device keys sign this coin and its destination")
-  function ethereumAndDevice(signature ethereumSig, signature deviceSig) {
+  @allow(unsigned-spend-path, "the ECDSA and P-256 keys sign this coin and its destination")
+  function ecdsaAndP256(signature ecdsaSig, signature p256Sig) {
     let message = spendMessage();
-    require(checkSigFromStack(ethereumSig, ethereumKey, message), "ethereum key");
-    require(checkSigFromStack(deviceSig, deviceKey, message), "device key");
+    require(checkSigFromStack(ecdsaSig, ecdsaKey, message), "ecdsa key");
+    require(checkSigFromStack(p256Sig, p256Key, message), "p256 key");
   }
 
   function recover(signature sig) tapscript {
     require(older(operatorExitDelay));
-    require(checkSig(sig, bitcoinKey));
+    require(checkSig(sig, schnorrKey));
   }
 }

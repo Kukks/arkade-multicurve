@@ -3,7 +3,7 @@ import { schnorr, secp256k1 } from "@noble/curves/secp256k1.js";
 import { p256 } from "@noble/curves/nist.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { concatBytes } from "@noble/hashes/utils.js";
-import { bitcoinSigner, deviceSigner, ethereumSigner, lowS, spendPreimage } from "../src/keys.ts";
+import { ecdsaSigner, lowS, p256Signer, schnorrSigner, spendPreimage } from "../src/keys.ts";
 
 const P2TR = concatBytes(Uint8Array.of(0x51, 0x20), new Uint8Array(32).fill(7));
 const newP256 = () => crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
@@ -29,30 +29,30 @@ describe("signers", () => {
     const message = sha256(pre);
 
     it("each signer verifies over sha256(preimage)", async () => {
-        const bitcoin = bitcoinSigner(secp256k1.utils.randomSecretKey());
-        expect(bitcoin.arkadeKey).toHaveLength(32);
-        expect(schnorr.verify(await bitcoin.signPreimage(pre), message, bitcoin.arkadeKey)).toBe(true);
+        const schnorrKey = schnorrSigner(secp256k1.utils.randomSecretKey());
+        expect(schnorrKey.arkadeKey).toHaveLength(32);
+        expect(schnorr.verify(await schnorrKey.signPreimage(pre), message, schnorrKey.arkadeKey)).toBe(true);
 
-        const ethereum = ethereumSigner(secp256k1.utils.randomSecretKey());
-        expect(ethereum.arkadeKey).toHaveLength(34);
-        expect(ethereum.arkadeKey[0]).toBe(0x10);
-        const k1Sig = await ethereum.signPreimage(pre);
-        expect(secp256k1.verify(k1Sig, message, ethereum.arkadeKey.slice(1), { prehash: false, lowS: true })).toBe(true);
+        const ecdsaKey = ecdsaSigner(secp256k1.utils.randomSecretKey());
+        expect(ecdsaKey.arkadeKey).toHaveLength(34);
+        expect(ecdsaKey.arkadeKey[0]).toBe(0x10);
+        const k1Sig = await ecdsaKey.signPreimage(pre);
+        expect(secp256k1.verify(k1Sig, message, ecdsaKey.arkadeKey.slice(1), { prehash: false, lowS: true })).toBe(true);
 
-        const device = await deviceSigner(await newP256());
-        expect(device.arkadeKey).toHaveLength(34);
-        expect(device.arkadeKey[0]).toBe(0x11);
-        const p256Sig = await device.signPreimage(pre);
-        expect(p256.verify(p256Sig, message, device.arkadeKey.slice(1), { prehash: false, lowS: true })).toBe(true);
+        const p256Key = await p256Signer(await newP256());
+        expect(p256Key.arkadeKey).toHaveLength(34);
+        expect(p256Key.arkadeKey[0]).toBe(0x11);
+        const p256Sig = await p256Key.signPreimage(pre);
+        expect(p256.verify(p256Sig, message, p256Key.arkadeKey.slice(1), { prehash: false, lowS: true })).toBe(true);
 
-        expect([bitcoin.curve, ethereum.curve, device.curve]).toEqual(["schnorr-secp256k1", "ecdsa-secp256k1", "ecdsa-p256"]);
+        expect([schnorrKey.curve, ecdsaKey.curve, p256Key.curve]).toEqual(["schnorr-secp256k1", "ecdsa-secp256k1", "ecdsa-p256"]);
     });
 
     it("P-256 signatures are low-S", async () => {
-        const device = await deviceSigner(await newP256());
+        const p256Key = await p256Signer(await newP256());
         for (let i = 0; i < 32; i++) {
-            const sig = await device.signPreimage(pre);
-            expect(p256.verify(sig, message, device.arkadeKey.slice(1), { prehash: false, lowS: true })).toBe(true);
+            const sig = await p256Key.signPreimage(pre);
+            expect(p256.verify(sig, message, p256Key.arkadeKey.slice(1), { prehash: false, lowS: true })).toBe(true);
         }
         const n = p256.Point.CURVE().n;
         const highS = new p256.Signature(1n, n - 1n).toBytes("compact");

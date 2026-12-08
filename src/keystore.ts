@@ -1,8 +1,8 @@
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
-import { bitcoinSigner, deviceSigner, ethereumSigner, type Signer } from "./keys.ts";
+import { ecdsaSigner, p256Signer, schnorrSigner, type Signer } from "./keys.ts";
 
-export type KeyName = "bitcoin" | "ethereum" | "device";
+export type KeyName = "schnorr" | "ecdsa" | "p256";
 
 function secret(name: string): Uint8Array {
     const slot = `multicurve:${name}`;
@@ -20,7 +20,7 @@ const done = <T>(request: IDBRequest<T>) =>
     });
 
 // IndexedDB stores the CryptoKeyPair itself, so the private key is never exported.
-async function deviceKeyPair(): Promise<CryptoKeyPair> {
+async function p256KeyPair(): Promise<CryptoKeyPair> {
     const open = indexedDB.open("multicurve", 1);
     open.onupgradeneeded = () => open.result.createObjectStore("keys");
     const db = await done(open);
@@ -31,10 +31,11 @@ async function deviceKeyPair(): Promise<CryptoKeyPair> {
     return pair;
 }
 
+// The storage slots keep their first-release names; renaming them would give returning browsers new keys.
 export async function loadSigners(): Promise<Record<KeyName, Signer>> {
     return {
-        bitcoin: bitcoinSigner(secret("bitcoin")),
-        ethereum: ethereumSigner(secret("ethereum")),
-        device: await deviceSigner(await deviceKeyPair()),
+        schnorr: schnorrSigner(secret("bitcoin")),
+        ecdsa: ecdsaSigner(secret("ethereum")),
+        p256: await p256Signer(await p256KeyPair()),
     };
 }

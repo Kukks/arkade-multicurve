@@ -1,17 +1,17 @@
 # Three signature schemes, one Arkade coin
 
 A mutinynet demo of Arkade Script's `checkSigFromStack` checking three kinds of key in one contract: Schnorr on
-secp256k1 (the Bitcoin kind), ECDSA on secp256k1 (the kind Ethereum accounts use) and ECDSA on P-256 (phones,
-security keys and passkeys).
+secp256k1 (the scheme Taproot uses), ECDSA on secp256k1 (Bitcoin's scheme before Taproot) and ECDSA on P-256
+(phones, security keys and passkeys).
 
 **Live:** <https://kukks.github.io/arkade-multicurve/> shows the contract beside its compiled opcodes, a recorded run
 with explorer links, and a vault you can fund and spend from your browser.
 
-| Key           | Scheme               | Bytes the script holds              |
-| ------------- | -------------------- | ----------------------------------- |
-| `bitcoinKey`  | Schnorr on secp256k1 | 32-byte x-only key                  |
-| `ethereumKey` | ECDSA on secp256k1   | `10`, then a 33-byte compressed key |
-| `deviceKey`   | ECDSA on P-256       | `11`, then a 33-byte compressed key |
+| Key          | Scheme               | Bytes the script holds              |
+| ------------ | -------------------- | ----------------------------------- |
+| `schnorrKey` | Schnorr on secp256k1 | 32-byte x-only key                  |
+| `ecdsaKey`   | ECDSA on secp256k1   | `10`, then a 33-byte compressed key |
+| `p256Key`    | ECDSA on P-256       | `11`, then a 33-byte compressed key |
 
 The contract is **CrossCurveVault**, in [`contracts/cross_curve_vault.ark`](contracts/cross_curve_vault.ark). Any
 two of the three keys move the coin, with one function per pair. Both signatures cover this coin's outpoint and the
@@ -24,7 +24,7 @@ script its first output pays.
 ```mermaid
 flowchart LR
   person["the person<br/>any amount"] --> fund["fund<br/>1 in → 1 out"]
-  fund --> coin["CrossCurveVault coin<br/>bitcoinKey, ethereumKey, deviceKey"]
+  fund --> coin["CrossCurveVault coin<br/>schnorrKey, ecdsaKey, p256Key"]
 ```
 
 The person pays the vault's Arkade address from any mutinynet wallet.
@@ -35,7 +35,7 @@ The person pays the vault's Arkade address from any mutinynet wallet.
 flowchart LR
   sender["sender"] --> direct["direct send<br/>to the CrossCurveVault address"]
   direct --> second["second coin<br/>same address, moved on its own"]
-  vault["CrossCurveVault coin"] --> pair["bitcoinAndEthereum()<br/>bitcoinAndDevice()<br/>ethereumAndDevice()"]
+  vault["CrossCurveVault coin"] --> pair["schnorrAndEcdsa()<br/>schnorrAndP256()<br/>ecdsaAndP256()"]
   pair --> dest["outputs[0]<br/>the destination both keys signed<br/>value >= the coin"]
 ```
 
@@ -47,7 +47,7 @@ back into the vault or any Arkade address.
 
 ```mermaid
 flowchart LR
-  coin["CrossCurveVault coin"] --> tx["rejected: bitcoinAndDevice()<br/>both keys signed for destination A<br/>require(checkSigFromStack(bitcoinSig, bitcoinKey, message))"]
+  coin["CrossCurveVault coin"] --> tx["rejected: schnorrAndP256()<br/>both keys signed for destination A<br/>require(checkSigFromStack(schnorrSig, schnorrKey, message))"]
   tx --> out["outputs[0]<br/>destination B"]
 ```
 
@@ -59,7 +59,7 @@ requires the refusal.
 
 ```mermaid
 flowchart LR
-  signs["who signs<br/>two of bitcoinKey, ethereumKey, deviceKey, over this coin and its destination<br/>bitcoinKey alone on recover(), after operatorExitDelay"]
+  signs["who signs<br/>two of schnorrKey, ecdsaKey, p256Key, over this coin and its destination<br/>schnorrKey alone on recover(), after operatorExitDelay"]
   builds["who can build<br/>the operator and its function-tweaked VM key,<br/>for the three pair functions"]
 ```
 
@@ -68,7 +68,7 @@ the `checkSigFromStack` requires. The pair signatures name the coin and its dest
 and co-sign but can't pick another destination.
 
 **Enforced:** one input per spend; `outputs[0]` keeps at least the coin's value; a pair spend needs two different
-keys' signatures over the outpoint and `outputs[0]`'s script; `recover()` needs `bitcoinKey` after
+keys' signatures over the outpoint and `outputs[0]`'s script; `recover()` needs `schnorrKey` after
 `operatorExitDelay`.
 **Not claimed:** operator liveness, and any output after the first, which the script does not pin.
 
@@ -79,18 +79,18 @@ keys' signatures over the outpoint and `outputs[0]`'s script; `recover()` needs 
   message is a 32-byte digest the VM does not hash again.
 - The pair message is `sha256(txid ‖ vout ‖ program ‖ version)`. The page and `scripts/e2e.ts` build the transaction
   first, read the outpoint its input spends, sign, then send.
-- WebCrypto hashes what it signs, so the device key is handed the preimage.
+- WebCrypto hashes what it signs, so the P-256 signer is handed the preimage.
 - The page compiles the `.ark` file in the browser with the Arkade compiler and puts each source line beside its
   opcodes using the compiler's source map.
 
 ## Trust notes
 
 - The operator co-signs every path except `recover()`. It can refuse to, but it can't redirect a pair spend.
-- Keys live in this browser and are for mutinynet only: the two secp256k1 secrets in localStorage, the device key as
-  a non-extractable WebCrypto key in IndexedDB. Clearing the site's data deletes them, and with them the only way to
+- Keys live in this browser and are for mutinynet only: the two secp256k1 secrets in localStorage, `p256Key` as a
+  non-extractable WebCrypto key in IndexedDB. Clearing the site's data deletes them, and with them the only way to
   move coins still in the vault.
-- `ethereumKey` is the same kind of key as an Ethereum account's, but here it signs SHA-256 of the spend message, not
-  an Ethereum `personal_sign` payload, so a wallet's signature won't verify as is.
+- `ecdsaKey` is the kind of key a pre-Taproot Bitcoin wallet holds, but here it signs SHA-256 of the spend message,
+  not a `signmessage` payload, so a wallet's signature won't verify as is.
 
 ## Run it
 

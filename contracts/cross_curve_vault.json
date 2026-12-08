@@ -3,29 +3,29 @@
   "contractName": "CrossCurveVault",
   "constructorInputs": [
     {
-      "name": "bitcoinKey",
+      "name": "schnorrKey",
       "type": "pubkey"
     },
     {
-      "name": "ethereumKey",
+      "name": "ecdsaKey",
       "type": "bytes"
     },
     {
-      "name": "deviceKey",
+      "name": "p256Key",
       "type": "bytes"
     }
   ],
   "functions": [
     {
-      "name": "bitcoinAndEthereum",
+      "name": "schnorrAndEcdsa",
       "arkade": {
         "inputs": [
           {
-            "name": "bitcoinSig",
+            "name": "schnorrSig",
             "type": "signature"
           },
           {
-            "name": "ethereumSig",
+            "name": "ecdsaSig",
             "type": "signature"
           }
         ],
@@ -55,14 +55,14 @@
           "OP_CAT",
           "OP_SHA256",
           "OP_SWAP",
-          "<bitcoinKey>",
+          "<schnorrKey>",
           "OP_2",
           "OP_PICK",
           "OP_SWAP",
           "OP_CHECKSIGFROMSTACK",
           "OP_VERIFY",
           "OP_SWAP",
-          "<ethereumKey>",
+          "<ecdsaKey>",
           "OP_ROT",
           "OP_SWAP",
           "OP_CHECKSIGFROMSTACK"
@@ -70,7 +70,7 @@
       },
       "leaves": [
         {
-          "name": "bitcoinAndEthereum",
+          "name": "schnorrAndEcdsa",
           "witness": [
             {
               "name": "operatorSig",
@@ -80,22 +80,22 @@
             }
           ],
           "asm": [
-            "<OPERATOR_KEY:bitcoinAndEthereum>",
+            "<OPERATOR_KEY:schnorrAndEcdsa>",
             "OP_CHECKSIG"
           ]
         }
       ]
     },
     {
-      "name": "bitcoinAndDevice",
+      "name": "schnorrAndP256",
       "arkade": {
         "inputs": [
           {
-            "name": "bitcoinSig",
+            "name": "schnorrSig",
             "type": "signature"
           },
           {
-            "name": "deviceSig",
+            "name": "p256Sig",
             "type": "signature"
           }
         ],
@@ -125,14 +125,14 @@
           "OP_CAT",
           "OP_SHA256",
           "OP_SWAP",
-          "<bitcoinKey>",
+          "<schnorrKey>",
           "OP_2",
           "OP_PICK",
           "OP_SWAP",
           "OP_CHECKSIGFROMSTACK",
           "OP_VERIFY",
           "OP_SWAP",
-          "<deviceKey>",
+          "<p256Key>",
           "OP_ROT",
           "OP_SWAP",
           "OP_CHECKSIGFROMSTACK"
@@ -140,7 +140,7 @@
       },
       "leaves": [
         {
-          "name": "bitcoinAndDevice",
+          "name": "schnorrAndP256",
           "witness": [
             {
               "name": "operatorSig",
@@ -150,22 +150,22 @@
             }
           ],
           "asm": [
-            "<OPERATOR_KEY:bitcoinAndDevice>",
+            "<OPERATOR_KEY:schnorrAndP256>",
             "OP_CHECKSIG"
           ]
         }
       ]
     },
     {
-      "name": "ethereumAndDevice",
+      "name": "ecdsaAndP256",
       "arkade": {
         "inputs": [
           {
-            "name": "ethereumSig",
+            "name": "ecdsaSig",
             "type": "signature"
           },
           {
-            "name": "deviceSig",
+            "name": "p256Sig",
             "type": "signature"
           }
         ],
@@ -195,14 +195,14 @@
           "OP_CAT",
           "OP_SHA256",
           "OP_SWAP",
-          "<ethereumKey>",
+          "<ecdsaKey>",
           "OP_2",
           "OP_PICK",
           "OP_SWAP",
           "OP_CHECKSIGFROMSTACK",
           "OP_VERIFY",
           "OP_SWAP",
-          "<deviceKey>",
+          "<p256Key>",
           "OP_ROT",
           "OP_SWAP",
           "OP_CHECKSIGFROMSTACK"
@@ -210,7 +210,7 @@
       },
       "leaves": [
         {
-          "name": "ethereumAndDevice",
+          "name": "ecdsaAndP256",
           "witness": [
             {
               "name": "operatorSig",
@@ -220,7 +220,7 @@
             }
           ],
           "asm": [
-            "<OPERATOR_KEY:ethereumAndDevice>",
+            "<OPERATOR_KEY:ecdsaAndP256>",
             "OP_CHECKSIG"
           ]
         }
@@ -242,7 +242,7 @@
             "<OPERATOR_EXIT_DELAY>",
             "OP_CHECKSEQUENCEVERIFY",
             "OP_DROP",
-            "<bitcoinKey>",
+            "<schnorrKey>",
             "OP_CHECKSIG"
           ]
         }
@@ -253,7 +253,7 @@
   "source": {
     "entry": "contracts/cross_curve_vault.ark",
     "files": {
-      "contracts/cross_curve_vault.ark": "// Any two of three keys move this coin, and each key signs with a different scheme.\n// One spend path per pair of keys; every signature covers this coin and its destination.\ncontract CrossCurveVault(pubkey bitcoinKey, bytes ethereumKey, bytes deviceKey) {\n  private function spendMessage() bytes32 {\n    require(tx.numInputs == 1, \"one coin\");\n    require(tx.outputs[0].value >= tx.input.current.value, \"whole coin\");\n    let destination = tx.outputs[0].script;\n    let coin = tx.input.current.outpoint;\n    return sha256(coin.txid + int2bytes(coin.vout, 4) + destination.program + int2bytes(destination.version, 1));\n  }\n\n  @allow(unsigned-spend-path, \"the bitcoin and ethereum keys sign this coin and its destination\")\n  function bitcoinAndEthereum(signature bitcoinSig, signature ethereumSig) {\n    let message = spendMessage();\n    require(checkSigFromStack(bitcoinSig, bitcoinKey, message), \"bitcoin key\");\n    require(checkSigFromStack(ethereumSig, ethereumKey, message), \"ethereum key\");\n  }\n\n  @allow(unsigned-spend-path, \"the bitcoin and device keys sign this coin and its destination\")\n  function bitcoinAndDevice(signature bitcoinSig, signature deviceSig) {\n    let message = spendMessage();\n    require(checkSigFromStack(bitcoinSig, bitcoinKey, message), \"bitcoin key\");\n    require(checkSigFromStack(deviceSig, deviceKey, message), \"device key\");\n  }\n\n  @allow(unsigned-spend-path, \"the ethereum and device keys sign this coin and its destination\")\n  function ethereumAndDevice(signature ethereumSig, signature deviceSig) {\n    let message = spendMessage();\n    require(checkSigFromStack(ethereumSig, ethereumKey, message), \"ethereum key\");\n    require(checkSigFromStack(deviceSig, deviceKey, message), \"device key\");\n  }\n\n  function recover(signature sig) tapscript {\n    require(older(operatorExitDelay));\n    require(checkSig(sig, bitcoinKey));\n  }\n}\n"
+      "contracts/cross_curve_vault.ark": "// Any two of three keys move this coin, and each key signs with a different scheme.\n// One spend path per pair of keys; every signature covers this coin and its destination.\ncontract CrossCurveVault(pubkey schnorrKey, bytes ecdsaKey, bytes p256Key) {\n  private function spendMessage() bytes32 {\n    require(tx.numInputs == 1, \"one coin\");\n    require(tx.outputs[0].value >= tx.input.current.value, \"whole coin\");\n    let destination = tx.outputs[0].script;\n    let coin = tx.input.current.outpoint;\n    return sha256(coin.txid + int2bytes(coin.vout, 4) + destination.program + int2bytes(destination.version, 1));\n  }\n\n  @allow(unsigned-spend-path, \"the Schnorr and ECDSA keys sign this coin and its destination\")\n  function schnorrAndEcdsa(signature schnorrSig, signature ecdsaSig) {\n    let message = spendMessage();\n    require(checkSigFromStack(schnorrSig, schnorrKey, message), \"schnorr key\");\n    require(checkSigFromStack(ecdsaSig, ecdsaKey, message), \"ecdsa key\");\n  }\n\n  @allow(unsigned-spend-path, \"the Schnorr and P-256 keys sign this coin and its destination\")\n  function schnorrAndP256(signature schnorrSig, signature p256Sig) {\n    let message = spendMessage();\n    require(checkSigFromStack(schnorrSig, schnorrKey, message), \"schnorr key\");\n    require(checkSigFromStack(p256Sig, p256Key, message), \"p256 key\");\n  }\n\n  @allow(unsigned-spend-path, \"the ECDSA and P-256 keys sign this coin and its destination\")\n  function ecdsaAndP256(signature ecdsaSig, signature p256Sig) {\n    let message = spendMessage();\n    require(checkSigFromStack(ecdsaSig, ecdsaKey, message), \"ecdsa key\");\n    require(checkSigFromStack(p256Sig, p256Key, message), \"p256 key\");\n  }\n\n  function recover(signature sig) tapscript {\n    require(older(operatorExitDelay));\n    require(checkSig(sig, schnorrKey));\n  }\n}\n"
     }
   },
   "compiler": {
@@ -263,6 +263,6 @@
       "optimize": true
     }
   },
-  "updatedAt": "2026-12-08T20:55:25.198+00:00",
-  "fingerprint": "sha256:7f6c9d78f24db92d160d1d61ecd0c81201d918c83f9b4dd9aa1ad5e7a621794d"
+  "updatedAt": "2026-12-08T21:43:04.333+00:00",
+  "fingerprint": "sha256:7db3ebf4b0b8b58f3ecdcbcebba260372910671276e5a905da9d113336710567"
 }

@@ -35,18 +35,18 @@
                     </p>
                     <dl class="legend">
                         <div>
-                            <dt><span class="swatch schnorr-secp256k1"></span>bitcoinKey</dt>
-                            <dd>Schnorr on secp256k1, the Bitcoin scheme. A 32-byte x-only key with no tag byte.</dd>
+                            <dt><span class="swatch schnorr-secp256k1"></span>schnorrKey</dt>
+                            <dd>Schnorr on secp256k1, the scheme Taproot uses. A 32-byte x-only key with no tag byte.</dd>
                         </div>
                         <div>
-                            <dt><span class="swatch ecdsa-secp256k1"></span>ethereumKey</dt>
+                            <dt><span class="swatch ecdsa-secp256k1"></span>ecdsaKey</dt>
                             <dd>
-                                ECDSA on secp256k1, the scheme Ethereum accounts use. Tag
+                                ECDSA on secp256k1, Bitcoin's scheme before Taproot. Tag
                                 <b class="tag ecdsa-secp256k1">10</b>,&nbsp;then a 33-byte compressed key.
                             </dd>
                         </div>
                         <div>
-                            <dt><span class="swatch ecdsa-p256"></span>deviceKey</dt>
+                            <dt><span class="swatch ecdsa-p256"></span>p256Key</dt>
                             <dd>
                                 ECDSA on P-256, the curve in phones, security keys and passkeys. Tag
                                 <b class="tag ecdsa-p256">11</b>,&nbsp;then a 33-byte compressed key.
@@ -100,9 +100,9 @@
                             <form id="pair-form" hidden>
                                 <fieldset>
                                     <legend>Sign with</legend>
-                                    <label><input type="radio" name="pair" value="bitcoinAndEthereum" checked />bitcoinKey and ethereumKey</label>
-                                    <label><input type="radio" name="pair" value="bitcoinAndDevice" />bitcoinKey and deviceKey</label>
-                                    <label><input type="radio" name="pair" value="ethereumAndDevice" />ethereumKey and deviceKey</label>
+                                    <label><input type="radio" name="pair" value="schnorrAndEcdsa" checked />schnorrKey and ecdsaKey</label>
+                                    <label><input type="radio" name="pair" value="schnorrAndP256" />schnorrKey and p256Key</label>
+                                    <label><input type="radio" name="pair" value="ecdsaAndP256" />ecdsaKey and p256Key</label>
                                 </fieldset>
                                 <fieldset>
                                     <legend>Send to</legend>
@@ -120,8 +120,8 @@
         </main>
         <footer class="foot wrap">
             <p>
-                bitcoinKey and ethereumKey are secrets in this browser's localStorage. deviceKey is a P-256 WebCrypto
-                key that can't be exported: IndexedDB stores it, and the page can sign with it but not read it. Every pair signature covers this coin's outpoint
+                schnorrKey and ecdsaKey are secrets in this browser's localStorage. p256Key is a WebCrypto key that
+                can't be exported: IndexedDB stores it, and the page can sign with it but not read it. Every pair signature covers this coin's outpoint
                 and its destination, so it can't move another coin or pay anyone else.
             </p>
         </footer>

@@ -11,9 +11,9 @@ describe("vault contracts", async () => {
 
     it("compiles the vault with no errors", () => {
         expect(Object.keys(cross.program.functions)).toEqual([
-            "bitcoinAndEthereum",
-            "bitcoinAndDevice",
-            "ethereumAndDevice",
+            "schnorrAndEcdsa",
+            "schnorrAndP256",
+            "ecdsaAndP256",
             "recover",
         ]);
         expect(cross.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
@@ -24,7 +24,7 @@ describe("vault contracts", async () => {
     });
 
     it("each pair checks two curves", () => {
-        for (const fn of ["bitcoinAndEthereum", "bitcoinAndDevice", "ethereumAndDevice"]) {
+        for (const fn of ["schnorrAndEcdsa", "schnorrAndP256", "ecdsaAndP256"]) {
             const asm = cross.program.functions[fn].arkadeScript!.asm;
             expect(asm.filter((t) => t === "CHECKSIGFROMSTACK")).toHaveLength(2);
         }

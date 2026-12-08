@@ -32,7 +32,7 @@ const [recorded] = Object.values(
     import.meta.glob<RecordedRun>("./recorded-run.json", { eager: true, import: "default" }),
 );
 
-const FUNCTIONS: PairFn[] = ["ethereumAndDevice", "bitcoinAndDevice", "bitcoinAndEthereum"];
+const FUNCTIONS: PairFn[] = ["ecdsaAndP256", "schnorrAndP256", "schnorrAndEcdsa"];
 const SCHEMES: Record<Curve, string> = {
     "schnorr-secp256k1": "Schnorr on secp256k1",
     "ecdsa-secp256k1": "ECDSA on secp256k1",
@@ -83,14 +83,14 @@ let vaults: { cross: Vault } | undefined;
 let coins: { cross: VirtualCoin[] } = { cross: [] };
 let expired: VirtualCoin[] = [];
 let subscriptions: { off(): void }[] = [];
-let selected: PairFn = "ethereumAndDevice";
+let selected: PairFn = "ecdsaAndP256";
 
 function values(): AsmValues {
     if (!signers) return {};
     return {
-        bitcoinKey: { hex: bytesToHex(signers.bitcoin.arkadeKey), curve: signers.bitcoin.curve },
-        ethereumKey: { hex: bytesToHex(signers.ethereum.arkadeKey), curve: signers.ethereum.curve },
-        deviceKey: { hex: bytesToHex(signers.device.arkadeKey), curve: signers.device.curve },
+        schnorrKey: { hex: bytesToHex(signers.schnorr.arkadeKey), curve: signers.schnorr.curve },
+        ecdsaKey: { hex: bytesToHex(signers.ecdsa.arkadeKey), curve: signers.ecdsa.curve },
+        p256Key: { hex: bytesToHex(signers.p256.arkadeKey), curve: signers.p256.curve },
     };
 }
 
@@ -135,9 +135,9 @@ function renderKeys() {
         return;
     }
     const rows: [string, Curve, Uint8Array, string][] = [
-        ["bitcoinKey", signers.bitcoin.curve, signers.bitcoin.arkadeKey, "secret in localStorage"],
-        ["ethereumKey", signers.ethereum.curve, signers.ethereum.arkadeKey, "secret in localStorage"],
-        ["deviceKey", signers.device.curve, signers.device.arkadeKey, "P-256 WebCrypto key in IndexedDB"],
+        ["schnorrKey", signers.schnorr.curve, signers.schnorr.arkadeKey, "secret in localStorage"],
+        ["ecdsaKey", signers.ecdsa.curve, signers.ecdsa.arkadeKey, "secret in localStorage"],
+        ["p256Key", signers.p256.curve, signers.p256.arkadeKey, "WebCrypto key in IndexedDB"],
     ];
     byId("keys").replaceChildren(
         ...rows.map(([name, curve, key, where]) =>
@@ -228,9 +228,9 @@ async function recheck() {
 async function openVaults() {
     if (!ark || !compiled || !signers) return;
     vaults = await buildVaults(ark, compiled, {
-        bitcoinKey: signers.bitcoin.arkadeKey,
-        ethereumKey: signers.ethereum.arkadeKey,
-        deviceKey: signers.device.arkadeKey,
+        schnorrKey: signers.schnorr.arkadeKey,
+        ecdsaKey: signers.ecdsa.arkadeKey,
+        p256Key: signers.p256.arkadeKey,
     });
     for (const subscription of subscriptions) subscription.off();
     const { cross } = vaults;
