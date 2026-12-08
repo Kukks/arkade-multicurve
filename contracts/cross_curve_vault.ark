@@ -1,0 +1,37 @@
+// Any two of three keys move this coin, and each key sits on a different curve.
+// One spend path per pair of keys; every signature covers this coin and its destination.
+contract CrossCurveVault(pubkey bitcoinKey, bytes ethereumKey, bytes deviceKey) {
+  private function spendMessage() bytes32 {
+    require(tx.numInputs == 1, "one coin");
+    require(tx.outputs[0].value >= tx.input.current.value, "whole coin");
+    let destination = tx.outputs[0].script;
+    let coin = tx.input.current.outpoint;
+    return sha256(coin.txid + int2bytes(coin.vout, 4) + destination.program + int2bytes(destination.version, 1));
+  }
+
+  @allow(unsigned-spend-path, "the bitcoin and ethereum keys sign this coin and its destination")
+  function bitcoinAndEthereum(signature bitcoinSig, signature ethereumSig) {
+    let message = spendMessage();
+    require(checkSigFromStack(bitcoinSig, bitcoinKey, message), "bitcoin key");
+    require(checkSigFromStack(ethereumSig, ethereumKey, message), "ethereum key");
+  }
+
+  @allow(unsigned-spend-path, "the bitcoin and device keys sign this coin and its destination")
+  function bitcoinAndDevice(signature bitcoinSig, signature deviceSig) {
+    let message = spendMessage();
+    require(checkSigFromStack(bitcoinSig, bitcoinKey, message), "bitcoin key");
+    require(checkSigFromStack(deviceSig, deviceKey, message), "device key");
+  }
+
+  @allow(unsigned-spend-path, "the ethereum and device keys sign this coin and its destination")
+  function ethereumAndDevice(signature ethereumSig, signature deviceSig) {
+    let message = spendMessage();
+    require(checkSigFromStack(ethereumSig, ethereumKey, message), "ethereum key");
+    require(checkSigFromStack(deviceSig, deviceKey, message), "device key");
+  }
+
+  function recover(signature sig) tapscript {
+    require(older(operatorExitDelay));
+    require(checkSig(sig, bitcoinKey));
+  }
+}

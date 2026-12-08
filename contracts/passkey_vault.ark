@@ -1,0 +1,17 @@
+import "./cross_curve_vault.ark";
+
+// A passkey (WebAuthn, P-256) moves this coin, but only into the 2-of-3 vault.
+contract PasskeyVault(bytes passkey, pubkey bitcoinKey, bytes ethereumKey, bytes deviceKey) {
+  @allow(unsigned-spend-path, "the passkey signs and the payout is fixed")
+  function unlock(bytes authenticatorData, bytes clientDataJSON, signature passkeySig) {
+    require(tx.numInputs == 1, "one coin");
+    require(tx.outputs[0].script == new CrossCurveVault(bitcoinKey, ethereumKey, deviceKey), "only into the vault");
+    require(tx.outputs[0].value >= tx.input.current.value, "whole coin");
+    require(checkSigFromStack(passkeySig, passkey, sha256(authenticatorData + sha256(clientDataJSON))), "passkey");
+  }
+
+  function recover(signature sig) tapscript {
+    require(older(operatorExitDelay));
+    require(checkSig(sig, bitcoinKey));
+  }
+}

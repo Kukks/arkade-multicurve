@@ -1,0 +1,131 @@
+{
+  "formatVersion": 1,
+  "contractName": "PasskeyVault",
+  "constructorInputs": [
+    {
+      "name": "passkey",
+      "type": "bytes"
+    },
+    {
+      "name": "bitcoinKey",
+      "type": "pubkey"
+    },
+    {
+      "name": "ethereumKey",
+      "type": "bytes"
+    },
+    {
+      "name": "deviceKey",
+      "type": "bytes"
+    }
+  ],
+  "functions": [
+    {
+      "name": "unlock",
+      "arkade": {
+        "inputs": [
+          {
+            "name": "authenticatorData",
+            "type": "bytes"
+          },
+          {
+            "name": "clientDataJSON",
+            "type": "bytes"
+          },
+          {
+            "name": "passkeySig",
+            "type": "signature"
+          }
+        ],
+        "asm": [
+          "OP_INSPECTNUMINPUTS",
+          "1",
+          "OP_NUMEQUALVERIFY",
+          "0",
+          "OP_INSPECTOUTPUTSCRIPTPUBKEY",
+          "OP_SWAP",
+          "<CONTRACT:CrossCurveVault(<bitcoinKey>,<ethereumKey>,<deviceKey>)>",
+          "OP_1",
+          "OP_SWAP",
+          "OP_ROT",
+          "OP_EQUALVERIFY",
+          "OP_NUMEQUALVERIFY",
+          "0",
+          "OP_INSPECTOUTPUTVALUE",
+          "OP_PUSHCURRENTINPUTINDEX",
+          "OP_INSPECTINPUTVALUE",
+          "OP_GREATERTHANOREQUAL",
+          "OP_VERIFY",
+          "OP_ROT",
+          "<passkey>",
+          "OP_2SWAP",
+          "OP_SWAP",
+          "OP_SHA256",
+          "OP_CAT",
+          "OP_SHA256",
+          "OP_SWAP",
+          "OP_CHECKSIGFROMSTACK"
+        ]
+      },
+      "leaves": [
+        {
+          "name": "unlock",
+          "witness": [
+            {
+              "name": "operatorSig",
+              "type": "signature",
+              "encoding": "schnorr-64",
+              "injected": true
+            }
+          ],
+          "asm": [
+            "<OPERATOR_KEY:unlock>",
+            "OP_CHECKSIG"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "recover",
+      "leaves": [
+        {
+          "name": "recover",
+          "witness": [
+            {
+              "name": "sig",
+              "type": "signature",
+              "encoding": "schnorr-64"
+            }
+          ],
+          "asm": [
+            "<OPERATOR_EXIT_DELAY>",
+            "OP_CHECKSEQUENCEVERIFY",
+            "OP_DROP",
+            "<bitcoinKey>",
+            "OP_CHECKSIG"
+          ]
+        }
+      ]
+    }
+  ],
+  "contracts": {
+    "CrossCurveVault": "sha256:603c62dba7e2edf614dd288e0e2a331079449d944afad067a20e7ac1ca555ba4"
+  },
+  "codeHash": "sha256:fd0217bb3f5e4c6aec7d567422d4e0b36fbe3f25782d4aa2e608d23fa3746b2a",
+  "source": {
+    "entry": "contracts/passkey_vault.ark",
+    "files": {
+      "contracts/cross_curve_vault.ark": "// Any two of three keys move this coin, and each key sits on a different curve.\n// One spend path per pair of keys; every signature covers this coin and its destination.\ncontract CrossCurveVault(pubkey bitcoinKey, bytes ethereumKey, bytes deviceKey) {\n  private function spendMessage() bytes32 {\n    require(tx.numInputs == 1, \"one coin\");\n    require(tx.outputs[0].value >= tx.input.current.value, \"whole coin\");\n    let destination = tx.outputs[0].script;\n    let coin = tx.input.current.outpoint;\n    return sha256(coin.txid + int2bytes(coin.vout, 4) + destination.program + int2bytes(destination.version, 1));\n  }\n\n  @allow(unsigned-spend-path, \"the bitcoin and ethereum keys sign this coin and its destination\")\n  function bitcoinAndEthereum(signature bitcoinSig, signature ethereumSig) {\n    let message = spendMessage();\n    require(checkSigFromStack(bitcoinSig, bitcoinKey, message), \"bitcoin key\");\n    require(checkSigFromStack(ethereumSig, ethereumKey, message), \"ethereum key\");\n  }\n\n  @allow(unsigned-spend-path, \"the bitcoin and device keys sign this coin and its destination\")\n  function bitcoinAndDevice(signature bitcoinSig, signature deviceSig) {\n    let message = spendMessage();\n    require(checkSigFromStack(bitcoinSig, bitcoinKey, message), \"bitcoin key\");\n    require(checkSigFromStack(deviceSig, deviceKey, message), \"device key\");\n  }\n\n  @allow(unsigned-spend-path, \"the ethereum and device keys sign this coin and its destination\")\n  function ethereumAndDevice(signature ethereumSig, signature deviceSig) {\n    let message = spendMessage();\n    require(checkSigFromStack(ethereumSig, ethereumKey, message), \"ethereum key\");\n    require(checkSigFromStack(deviceSig, deviceKey, message), \"device key\");\n  }\n\n  function recover(signature sig) tapscript {\n    require(older(operatorExitDelay));\n    require(checkSig(sig, bitcoinKey));\n  }\n}\n",
+      "contracts/passkey_vault.ark": "import \"./cross_curve_vault.ark\";\n\n// A passkey (WebAuthn, P-256) moves this coin, but only into the 2-of-3 vault.\ncontract PasskeyVault(bytes passkey, pubkey bitcoinKey, bytes ethereumKey, bytes deviceKey) {\n  @allow(unsigned-spend-path, \"the passkey signs and the payout is fixed\")\n  function unlock(bytes authenticatorData, bytes clientDataJSON, signature passkeySig) {\n    require(tx.numInputs == 1, \"one coin\");\n    require(tx.outputs[0].script == new CrossCurveVault(bitcoinKey, ethereumKey, deviceKey), \"only into the vault\");\n    require(tx.outputs[0].value >= tx.input.current.value, \"whole coin\");\n    require(checkSigFromStack(passkeySig, passkey, sha256(authenticatorData + sha256(clientDataJSON))), \"passkey\");\n  }\n\n  function recover(signature sig) tapscript {\n    require(older(operatorExitDelay));\n    require(checkSig(sig, bitcoinKey));\n  }\n}\n"
+    }
+  },
+  "compiler": {
+    "name": "arkadec",
+    "version": "0.2.0",
+    "options": {
+      "optimize": true
+    }
+  },
+  "updatedAt": "2026-12-08T19:10:46.574+00:00",
+  "fingerprint": "sha256:2aec3bad4a1a8afb4bac534e6a386a2d5eff41939a6d31fa878bd75710e9594f"
+}

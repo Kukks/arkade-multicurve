@@ -1,0 +1,29 @@
+{
+  "name": "arkade-multicurve",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "compile": "node scripts/compile.ts",
+    "e2e": "node scripts/e2e.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@arkade-os/compiler": "0.2.0",
+    "@arkade-os/sdk": "0.5.21"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "eventsource": "^5.1.7",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "~5.9",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

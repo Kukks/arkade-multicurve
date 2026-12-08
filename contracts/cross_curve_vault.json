@@ -1,0 +1,268 @@
+{
+  "formatVersion": 1,
+  "contractName": "CrossCurveVault",
+  "constructorInputs": [
+    {
+      "name": "bitcoinKey",
+      "type": "pubkey"
+    },
+    {
+      "name": "ethereumKey",
+      "type": "bytes"
+    },
+    {
+      "name": "deviceKey",
+      "type": "bytes"
+    }
+  ],
+  "functions": [
+    {
+      "name": "bitcoinAndEthereum",
+      "arkade": {
+        "inputs": [
+          {
+            "name": "bitcoinSig",
+            "type": "signature"
+          },
+          {
+            "name": "ethereumSig",
+            "type": "signature"
+          }
+        ],
+        "asm": [
+          "OP_INSPECTNUMINPUTS",
+          "1",
+          "OP_NUMEQUALVERIFY",
+          "0",
+          "OP_INSPECTOUTPUTVALUE",
+          "OP_PUSHCURRENTINPUTINDEX",
+          "OP_INSPECTINPUTVALUE",
+          "OP_GREATERTHANOREQUAL",
+          "OP_VERIFY",
+          "0",
+          "OP_INSPECTOUTPUTSCRIPTPUBKEY",
+          "OP_SWAP",
+          "OP_PUSHCURRENTINPUTINDEX",
+          "OP_INSPECTINPUTOUTPOINT",
+          "4",
+          "OP_NUM2BIN",
+          "OP_CAT",
+          "OP_SWAP",
+          "OP_CAT",
+          "OP_SWAP",
+          "1",
+          "OP_NUM2BIN",
+          "OP_CAT",
+          "OP_SHA256",
+          "OP_SWAP",
+          "<bitcoinKey>",
+          "OP_2",
+          "OP_PICK",
+          "OP_SWAP",
+          "OP_CHECKSIGFROMSTACK",
+          "OP_VERIFY",
+          "OP_SWAP",
+          "<ethereumKey>",
+          "OP_ROT",
+          "OP_SWAP",
+          "OP_CHECKSIGFROMSTACK"
+        ]
+      },
+      "leaves": [
+        {
+          "name": "bitcoinAndEthereum",
+          "witness": [
+            {
+              "name": "operatorSig",
+              "type": "signature",
+              "encoding": "schnorr-64",
+              "injected": true
+            }
+          ],
+          "asm": [
+            "<OPERATOR_KEY:bitcoinAndEthereum>",
+            "OP_CHECKSIG"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bitcoinAndDevice",
+      "arkade": {
+        "inputs": [
+          {
+            "name": "bitcoinSig",
+            "type": "signature"
+          },
+          {
+            "name": "deviceSig",
+            "type": "signature"
+          }
+        ],
+        "asm": [
+          "OP_INSPECTNUMINPUTS",
+          "1",
+          "OP_NUMEQUALVERIFY",
+          "0",
+          "OP_INSPECTOUTPUTVALUE",
+          "OP_PUSHCURRENTINPUTINDEX",
+          "OP_INSPECTINPUTVALUE",
+          "OP_GREATERTHANOREQUAL",
+          "OP_VERIFY",
+          "0",
+          "OP_INSPECTOUTPUTSCRIPTPUBKEY",
+          "OP_SWAP",
+          "OP_PUSHCURRENTINPUTINDEX",
+          "OP_INSPECTINPUTOUTPOINT",
+          "4",
+          "OP_NUM2BIN",
+          "OP_CAT",
+          "OP_SWAP",
+          "OP_CAT",
+          "OP_SWAP",
+          "1",
+          "OP_NUM2BIN",
+          "OP_CAT",
+          "OP_SHA256",
+          "OP_SWAP",
+          "<bitcoinKey>",
+          "OP_2",
+          "OP_PICK",
+          "OP_SWAP",
+          "OP_CHECKSIGFROMSTACK",
+          "OP_VERIFY",
+          "OP_SWAP",
+          "<deviceKey>",
+          "OP_ROT",
+          "OP_SWAP",
+          "OP_CHECKSIGFROMSTACK"
+        ]
+      },
+      "leaves": [
+        {
+          "name": "bitcoinAndDevice",
+          "witness": [
+            {
+              "name": "operatorSig",
+              "type": "signature",
+              "encoding": "schnorr-64",
+              "injected": true
+            }
+          ],
+          "asm": [
+            "<OPERATOR_KEY:bitcoinAndDevice>",
+            "OP_CHECKSIG"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ethereumAndDevice",
+      "arkade": {
+        "inputs": [
+          {
+            "name": "ethereumSig",
+            "type": "signature"
+          },
+          {
+            "name": "deviceSig",
+            "type": "signature"
+          }
+        ],
+        "asm": [
+          "OP_INSPECTNUMINPUTS",
+          "1",
+          "OP_NUMEQUALVERIFY",
+          "0",
+          "OP_INSPECTOUTPUTVALUE",
+          "OP_PUSHCURRENTINPUTINDEX",
+          "OP_INSPECTINPUTVALUE",
+          "OP_GREATERTHANOREQUAL",
+          "OP_VERIFY",
+          "0",
+          "OP_INSPECTOUTPUTSCRIPTPUBKEY",
+          "OP_SWAP",
+          "OP_PUSHCURRENTINPUTINDEX",
+          "OP_INSPECTINPUTOUTPOINT",
+          "4",
+          "OP_NUM2BIN",
+          "OP_CAT",
+          "OP_SWAP",
+          "OP_CAT",
+          "OP_SWAP",
+          "1",
+          "OP_NUM2BIN",
+          "OP_CAT",
+          "OP_SHA256",
+          "OP_SWAP",
+          "<ethereumKey>",
+          "OP_2",
+          "OP_PICK",
+          "OP_SWAP",
+          "OP_CHECKSIGFROMSTACK",
+          "OP_VERIFY",
+          "OP_SWAP",
+          "<deviceKey>",
+          "OP_ROT",
+          "OP_SWAP",
+          "OP_CHECKSIGFROMSTACK"
+        ]
+      },
+      "leaves": [
+        {
+          "name": "ethereumAndDevice",
+          "witness": [
+            {
+              "name": "operatorSig",
+              "type": "signature",
+              "encoding": "schnorr-64",
+              "injected": true
+            }
+          ],
+          "asm": [
+            "<OPERATOR_KEY:ethereumAndDevice>",
+            "OP_CHECKSIG"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "recover",
+      "leaves": [
+        {
+          "name": "recover",
+          "witness": [
+            {
+              "name": "sig",
+              "type": "signature",
+              "encoding": "schnorr-64"
+            }
+          ],
+          "asm": [
+            "<OPERATOR_EXIT_DELAY>",
+            "OP_CHECKSEQUENCEVERIFY",
+            "OP_DROP",
+            "<bitcoinKey>",
+            "OP_CHECKSIG"
+          ]
+        }
+      ]
+    }
+  ],
+  "codeHash": "sha256:603c62dba7e2edf614dd288e0e2a331079449d944afad067a20e7ac1ca555ba4",
+  "source": {
+    "entry": "contracts/cross_curve_vault.ark",
+    "files": {
+      "contracts/cross_curve_vault.ark": "// Any two of three keys move this coin, and each key sits on a different curve.\n// One spend path per pair of keys; every signature covers this coin and its destination.\ncontract CrossCurveVault(pubkey bitcoinKey, bytes ethereumKey, bytes deviceKey) {\n  private function spendMessage() bytes32 {\n    require(tx.numInputs == 1, \"one coin\");\n    require(tx.outputs[0].value >= tx.input.current.value, \"whole coin\");\n    let destination = tx.outputs[0].script;\n    let coin = tx.input.current.outpoint;\n    return sha256(coin.txid + int2bytes(coin.vout, 4) + destination.program + int2bytes(destination.version, 1));\n  }\n\n  @allow(unsigned-spend-path, \"the bitcoin and ethereum keys sign this coin and its destination\")\n  function bitcoinAndEthereum(signature bitcoinSig, signature ethereumSig) {\n    let message = spendMessage();\n    require(checkSigFromStack(bitcoinSig, bitcoinKey, message), \"bitcoin key\");\n    require(checkSigFromStack(ethereumSig, ethereumKey, message), \"ethereum key\");\n  }\n\n  @allow(unsigned-spend-path, \"the bitcoin and device keys sign this coin and its destination\")\n  function bitcoinAndDevice(signature bitcoinSig, signature deviceSig) {\n    let message = spendMessage();\n    require(checkSigFromStack(bitcoinSig, bitcoinKey, message), \"bitcoin key\");\n    require(checkSigFromStack(deviceSig, deviceKey, message), \"device key\");\n  }\n\n  @allow(unsigned-spend-path, \"the ethereum and device keys sign this coin and its destination\")\n  function ethereumAndDevice(signature ethereumSig, signature deviceSig) {\n    let message = spendMessage();\n    require(checkSigFromStack(ethereumSig, ethereumKey, message), \"ethereum key\");\n    require(checkSigFromStack(deviceSig, deviceKey, message), \"device key\");\n  }\n\n  function recover(signature sig) tapscript {\n    require(older(operatorExitDelay));\n    require(checkSig(sig, bitcoinKey));\n  }\n}\n"
+    }
+  },
+  "compiler": {
+    "name": "arkadec",
+    "version": "0.2.0",
+    "options": {
+      "optimize": true
+    }
+  },
+  "updatedAt": "2026-12-08T19:10:46.564+00:00",
+  "fingerprint": "sha256:3d5bc9fa01e21b5cf531a1d40a69f12a1c174e3f63ecb01f2174d5cddf5711a0"
+}
