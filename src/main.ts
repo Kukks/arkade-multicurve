@@ -172,21 +172,23 @@ function renderRun() {
     }
     const day = new Date(recorded.date).toLocaleDateString("en", { dateStyle: "long" });
     byId("run-meta").textContent = `Recorded ${day} with @arkade-os/sdk ${recorded.sdk} and the Arkade compiler ${recorded.compiler}.`;
-    const items: HTMLElement[] = [];
-    for (const step of recorded.steps) {
-        if (recorded.rejected?.fn === step.fn) {
-            items.push(
-                el("li", { className: "refused" }, el("p", {}, el("code", {}, `${step.fn}()`),
-                    " signed for one destination and sent to another. Refused: ", el("q", {}, recorded.rejected.reason))),
-            );
-        }
-        const schemes = step.curves.flatMap((curve, i) => [i ? " and " : "", el("span", { className: `scheme ${curve}` }, SCHEMES[curve])]);
-        const how = step.fn === "unlock" ? " (a software key standing in for a phone's passkey)" : "";
-        items.push(
-            el("li", {}, el("p", {}, el("code", {}, `${step.fn}()`), ` into ${step.to}, signed with `, ...schemes, `${how}. `, txLink(step.txid))),
+    byId("run-steps").replaceChildren(
+        ...recorded.steps.map((step) => {
+            const schemes = step.curves.flatMap((curve, i) => [i ? " and " : "", el("span", { className: `scheme ${curve}` }, SCHEMES[curve])]);
+            const how = step.fn === "unlock" ? " (a software key standing in for a phone's passkey)" : "";
+            return el("li", {}, el("p", {}, el("code", {}, `${step.fn}()`), ` into ${step.to}, signed with `, ...schemes, `${how}. `, txLink(step.txid)));
+        }),
+    );
+    const refused = recorded.rejected;
+    byId("run-refusal").hidden = !refused;
+    if (refused) {
+        byId("run-refusal").replaceChildren(
+            el("h3", {}, "Signatures can't be redirected"),
+            el("p", {}, "The run also sent a ", el("code", {}, `${refused.fn}()`),
+                " spend whose two signatures named a different destination. The operator refused it at the first checkSigFromStack:"),
+            el("p", { className: "raw" }, refused.reason),
         );
     }
-    byId("run-steps").replaceChildren(...items);
 }
 
 function renderFund() {
