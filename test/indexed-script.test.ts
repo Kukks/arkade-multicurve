@@ -9,7 +9,6 @@ import { CONTRACT_FILES } from "../src/contract-files.ts";
 import { compileVaults } from "../src/contracts.ts";
 import { spendPreimage, type Curve } from "../src/keys.ts";
 import { scriptOps } from "../src/opcodes.ts";
-import run from "../src/recorded-run.json";
 import fixtures from "./fixtures/indexer-psbts.json";
 
 const verify: Record<Curve, (sig: Uint8Array, digest: Uint8Array, key: Uint8Array) => boolean> = {
@@ -17,11 +16,7 @@ const verify: Record<Curve, (sig: Uint8Array, digest: Uint8Array, key: Uint8Arra
     "ecdsa-secp256k1": (sig, digest, key) => secp256k1.verify(sig, digest, key.slice(1), { prehash: false }),
     "ecdsa-p256": (sig, digest, key) => p256.verify(sig, digest, key.slice(1), { prehash: false }),
 };
-const spends = fixtures.spends.map((s) => ({
-    ...s,
-    fn: s.fn as PairFn,
-    curves: run.steps.find((step) => step.txid === s.txid)!.curves as Curve[],
-}));
+const spends = fixtures.spends.map((s) => ({ ...s, fn: s.fn as PairFn, curves: s.curves as Curve[] }));
 
 describe("txScriptAndWitness", async () => {
     const { cross } = await compileVaults(CONTRACT_FILES);

@@ -119,7 +119,7 @@ export async function indexedScriptAndWitness(
     for (;;) {
         const [psbt] = (await indexer.getVirtualTxs([txid])).txs;
         if (psbt) return txScriptAndWitness(psbt, txid);
-        if (Date.now() + intervalMs > deadline) {
+        if (Date.now() >= deadline) {
             throw new Error(
                 `The operator's indexer has not returned this transaction after ${timeoutMs / 1000} seconds. Close and reopen to try again.`,
             );
